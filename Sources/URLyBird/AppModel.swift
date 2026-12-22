@@ -171,6 +171,8 @@ final class AppModel {
         }
         do {
             try await LaunchExecutor.run(command)
+            // Target id only (app, profile, container, space): never the link itself.
+            logger.notice("open \(target.id, privacy: .public)")
             historyStore.add(
                 HistoryEntry(date: request.date, sourceApp: request.sourceApp, original: request.url, refined: url, target: target.id),
                 limit: config.historyLimit
