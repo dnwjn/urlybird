@@ -63,7 +63,6 @@ struct PickerView: View {
         .padding(.horizontal, 14)
         .padding(.vertical, 12)
         .onAppear { fieldFocused = true }
-        .onChange(of: state.focusRequests) { fieldFocused = true }
     }
 
     // MARK: List

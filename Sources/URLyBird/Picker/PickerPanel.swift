@@ -3,7 +3,6 @@ import AppKit
 /// Borderless floating panel that takes keyboard focus without activating the app.
 final class PickerPanel: NSPanel {
     var onResignKey: (() -> Void)?
-    var onBecomeKey: (() -> Void)?
 
     init() {
         super.init(
@@ -25,11 +24,6 @@ final class PickerPanel: NSPanel {
 
     override var canBecomeKey: Bool { true }
     override var canBecomeMain: Bool { false }
-
-    override func becomeKey() {
-        super.becomeKey()
-        onBecomeKey?()
-    }
 
     override func resignKey() {
         super.resignKey()

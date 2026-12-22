@@ -120,7 +120,6 @@ final class PickerController {
         if isShowing { logger.notice("closed") }
         removeKeyMonitor()
         panel?.onResignKey = nil
-        panel?.onBecomeKey = nil
         panel?.orderOut(nil)
         if refocus, let previousApp, previousApp != NSRunningApplication.current {
             previousApp.activate()
@@ -132,14 +131,16 @@ final class PickerController {
     // MARK: Panel
 
     private func present(at point: NSPoint, centered: Bool) {
-        let panel = self.panel ?? PickerPanel()
+        // A fresh panel every time: with a reused panel and a new hosting view,
+        // SwiftUI's `.focused` stopped working after the first open, so the
+        // palette field didn't get the cursor.
+        let panel = PickerPanel()
         self.panel = panel
         let hosting = NSHostingView(rootView: PickerView(state: state, controller: self))
         panel.contentView = hosting
         panel.setContentSize(hosting.fittingSize)
         if centered { center(panel) } else { position(panel, at: point) }
         installKeyMonitor()
-        panel.onBecomeKey = { [weak self] in self?.state.focusRequests += 1 }
         if centered { NSApp.activate() } // the text field needs real focus
         panel.makeKeyAndOrderFront(nil)
         if !panel.isKeyWindow {

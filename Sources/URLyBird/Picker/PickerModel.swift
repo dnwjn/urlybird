@@ -10,9 +10,6 @@ final class PickerModel {
     var refined: URL?
     /// The palette's text field.
     var text = ""
-    /// Bumped each time the panel becomes key, so the field (re)takes focus:
-    /// opened from the menu bar, the panel only becomes key after the menu closes.
-    var focusRequests = 0
     var items: [CatalogItem] = []
     var shortcuts: [String?] = []
     var selection = 0
