@@ -1,0 +1,75 @@
+import Foundation
+import Testing
+@testable import URLyBirdCore
+
+@Suite struct ConfigTests {
+    @Test func targetIdRoundTrip() throws {
+        let zen = Target(app: "app.zen-browser.zen", params: ["space": "Work", "container": "Work"])
+        #expect(zen.id == "app.zen-browser.zen?container=Work&space=Work")
+        #expect(Target(id: zen.id) == zen)
+
+        #expect(Target(id: "com.apple.Safari")?.params == [:])
+        #expect(Target(id: "com.apple.Safari")?.app == "com.apple.Safari")
+
+        let chrome = Target(app: "com.google.Chrome", params: ["profile": "Client X"])
+        #expect(chrome.id == "com.google.Chrome?profile=Client%20X")
+
+        let amp = Target(app: "com.google.Chrome", params: ["profile": "Client & Co"])
+        #expect(amp.id == "com.google.Chrome?profile=Client%20%26%20Co")
+        #expect(Target(id: amp.id) == amp)
+    }
+
+    @Test func configRoundTrip() throws {
+        let zenWork = Target(app: "app.zen-browser.zen", params: ["container": "Work"])
+        var config = Config()
+        config.targets = [TargetEntry(target: zenWork, label: "Work", hidden: false, hotkey: "w")]
+        config.rules = [
+            Rule(
+                name: "GitHub at work",
+                sourceApps: ["com.tinyspeck.slackmacgap"],
+                matcher: .domain("github.com"),
+                time: TimeCondition(
+                    days: [1, 2, 3, 4, 5],
+                    from: ClockTime(hour: 9, minute: 0),
+                    to: ClockTime(hour: 17, minute: 0)
+                ),
+                target: zenWork.id
+            ),
+        ]
+        let data = try ConfigCodec.encode(config)
+        #expect(try ConfigCodec.decode(data) == config)
+    }
+
+    @Test func encodedOutputIsStable() throws {
+        var config = Config()
+        config.rules = [
+            Rule(
+                matcher: .domain("github.com"),
+                time: TimeCondition(days: [1], from: ClockTime(hour: 9, minute: 0), to: ClockTime(hour: 17, minute: 30)),
+                target: "com.apple.Safari"
+            ),
+        ]
+        let a = try ConfigCodec.encode(config)
+        let b = try ConfigCodec.encode(config)
+        #expect(a == b)
+        let text = String(decoding: a, as: UTF8.self)
+        #expect(text.contains(#""from" : "09:00""#))
+        #expect(text.contains(#""to" : "17:30""#))
+        #expect(text.contains(#""type" : "domain""#))
+    }
+
+    @Test func missingKeysUseDefaults() throws {
+        #expect(try ConfigCodec.decode(Data("{}".utf8)) == Config())
+
+        let partial = try ConfigCodec.decode(Data(#"{"rules":[{"target":"com.apple.Safari"}]}"#.utf8))
+        #expect(partial.rules.count == 1)
+        #expect(partial.rules[0].enabled == true)
+        #expect(partial.rules[0].target == "com.apple.Safari")
+        #expect(partial.historyLimit == 200)
+        #expect(partial.paletteHotkey == Hotkey(key: "l", modifiers: [.option, .command]))
+    }
+
+    @Test func invalidJSONThrows() {
+        #expect(throws: (any Error).self) { try ConfigCodec.decode(Data("{".utf8)) }
+    }
+}
