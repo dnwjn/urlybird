@@ -50,6 +50,8 @@ final class PickerController {
         let clipboard = NSPasteboard.general.string(forType: .string) ?? ""
         state.text = URLInput.typed(clipboard) != nil ? clipboard.trimmingCharacters(in: .whitespacesAndNewlines) : ""
         textChanged()
+        // Show the cleaned link, so what's in the field is what opens.
+        if let refined = state.refined { state.text = refined.absoluteString }
         previousApp = Self.frontmostOtherApp()
         present(at: .zero, centered: true)
     }
