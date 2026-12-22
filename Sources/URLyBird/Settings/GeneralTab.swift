@@ -1,0 +1,123 @@
+import AppKit
+import SwiftUI
+import URLyBirdCore
+import URLyBirdPlatform
+
+struct GeneralTab: View {
+    let model: AppModel
+    @State private var isDefault = DefaultBrowser.isDefault()
+    @State private var launchAtLogin = LoginItem.isEnabled
+    @State private var message: String?
+
+    var body: some View {
+        Form {
+            Section {
+                HStack {
+                    if isDefault {
+                        Label("URLy Bird is your default browser", systemImage: "checkmark.circle.fill")
+                            .foregroundStyle(.green)
+                    } else {
+                        Text("URLy Bird only sees links when it's the default browser.")
+                        Spacer()
+                        Button("Make Default Browser") {
+                            Task {
+                                try? await DefaultBrowser.makeDefault()
+                                isDefault = DefaultBrowser.isDefault()
+                            }
+                        }
+                    }
+                }
+                Toggle("Launch at login", isOn: $launchAtLogin)
+                    .onChange(of: launchAtLogin) { _, on in
+                        do { try LoginItem.set(on) } catch {
+                            message = "Couldn't change the login item: \(error.localizedDescription)"
+                            launchAtLogin = LoginItem.isEnabled
+                        }
+                    }
+            }
+
+            Section("Command palette") {
+                HStack {
+                    Text("Shortcut")
+                    Spacer()
+                    ForEach(Modifier.allCases, id: \.self) { m in
+                        Toggle(Self.symbol(m), isOn: modifierBinding(m)).toggleStyle(.button)
+                    }
+                    TextField("", text: keyBinding).frame(width: 36).multilineTextAlignment(.center)
+                }
+                if let error = model.hotkeyError {
+                    Text(error).font(.caption).foregroundStyle(.red)
+                }
+            }
+
+            Section("Config file") {
+                HStack {
+                    Text(model.configStore.fileURL.path.replacingOccurrences(of: NSHomeDirectory(), with: "~"))
+                        .font(.callout.monospaced())
+                        .textSelection(.enabled)
+                    Spacer()
+                    Button("Reveal in Finder") { NSWorkspace.shared.activateFileViewerSelecting([model.configStore.fileURL]) }
+                }
+                Text("Managed with chezmoi? Run `chezmoi re-add` after changing settings here.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                if let error = model.configStore.loadError {
+                    Text(error).font(.caption).foregroundStyle(.red)
+                }
+            }
+
+            Section("Zen spaces") {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("To open links in a specific Zen space:")
+                    Text("1. Give each space a default container (space settings in Zen).")
+                    Text("2. Turn on \"Switch to workspace where container is set as default when opening container tabs\".")
+                    HStack(spacing: 4) {
+                        Text("3. Install")
+                        Link("Open external links in a container", destination: URL(string: "https://addons.mozilla.org/firefox/addon/open-url-in-container/")!)
+                    }
+                    Text("4. If Zen asks which app opens ext+container links, pick the add-on and tick \"Always\".")
+                }
+                .font(.callout)
+            }
+
+            if let message {
+                Text(message).font(.caption).foregroundStyle(.red)
+            }
+        }
+        .formStyle(.grouped)
+        .onAppear { isDefault = DefaultBrowser.isDefault() }
+    }
+
+    private var keyBinding: Binding<String> {
+        Binding(
+            get: { model.config.paletteHotkey.key.uppercased() },
+            set: { text in
+                guard let c = text.lowercased().last, c.isLetter || c.isNumber else { return }
+                try? model.configStore.update { $0.paletteHotkey.key = String(c) }
+            }
+        )
+    }
+
+    private func modifierBinding(_ m: Modifier) -> Binding<Bool> {
+        Binding(
+            get: { model.config.paletteHotkey.modifiers.contains(m) },
+            set: { on in
+                try? model.configStore.update { config in
+                    var mods = config.paletteHotkey.modifiers.filter { $0 != m }
+                    if on { mods.append(m) }
+                    guard !mods.isEmpty else { return } // a global shortcut needs a modifier
+                    config.paletteHotkey.modifiers = Modifier.allCases.filter(mods.contains)
+                }
+            }
+        )
+    }
+
+    static func symbol(_ m: Modifier) -> String {
+        switch m {
+        case .command: "⌘"
+        case .option: "⌥"
+        case .control: "⌃"
+        case .shift: "⇧"
+        }
+    }
+}
