@@ -36,6 +36,13 @@ struct GeneralTab: View {
                     }
             }
 
+            Section("Menu bar") {
+                Toggle("Show URLy Bird in the menu bar", isOn: model.binding(\.showMenuBarItem))
+                Text("When it's hidden, open URLy Bird from Applications or Spotlight to get to this window.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+
             Section("Command palette") {
                 HStack {
                     Text("Shortcut")
@@ -112,7 +119,7 @@ struct GeneralTab: View {
         )
     }
 
-    static func symbol(_ m: Modifier) -> String {
+    nonisolated static func symbol(_ m: Modifier) -> String {
         switch m {
         case .command: "⌘"
         case .option: "⌥"

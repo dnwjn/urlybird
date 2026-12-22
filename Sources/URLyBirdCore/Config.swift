@@ -54,6 +54,8 @@ public struct Config: Codable, Equatable, Sendable {
     /// Number of recent links to keep; 0 turns history off.
     public var historyLimit: Int
     public var paletteHotkey: Hotkey
+    /// Show the bird in the menu bar. When off, open the app to get its window.
+    public var showMenuBarItem: Bool
 
     public init(
         version: Int = 1,
@@ -61,7 +63,8 @@ public struct Config: Codable, Equatable, Sendable {
         rules: [Rule] = [],
         refine: RefineSettings = RefineSettings(),
         historyLimit: Int = 200,
-        paletteHotkey: Hotkey = .default
+        paletteHotkey: Hotkey = .default,
+        showMenuBarItem: Bool = true
     ) {
         self.version = version
         self.targets = targets
@@ -69,9 +72,10 @@ public struct Config: Codable, Equatable, Sendable {
         self.refine = refine
         self.historyLimit = historyLimit
         self.paletteHotkey = paletteHotkey
+        self.showMenuBarItem = showMenuBarItem
     }
 
-    enum CodingKeys: String, CodingKey { case version, targets, rules, refine, historyLimit, paletteHotkey }
+    enum CodingKeys: String, CodingKey { case version, targets, rules, refine, historyLimit, paletteHotkey, showMenuBarItem }
 
     public init(from decoder: any Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -81,6 +85,7 @@ public struct Config: Codable, Equatable, Sendable {
         refine = try c.decodeIfPresent(RefineSettings.self, forKey: .refine) ?? RefineSettings()
         historyLimit = try c.decodeIfPresent(Int.self, forKey: .historyLimit) ?? 200
         paletteHotkey = try c.decodeIfPresent(Hotkey.self, forKey: .paletteHotkey) ?? .default
+        showMenuBarItem = try c.decodeIfPresent(Bool.self, forKey: .showMenuBarItem) ?? true
     }
 }
 

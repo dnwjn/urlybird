@@ -72,6 +72,16 @@ private func entry(_ url: String, at seconds: TimeInterval) -> HistoryEntry {
         #expect(q.pop()?.request == b)
     }
 
+    /// Links that arrive while the app is still starting wait until it's ready.
+    @Test func heldQueueWaitsUntilReleased() {
+        var q = LinkQueue(held: true)
+        _ = q.push(LinkRequest(url: u("https://a.com")))
+        #expect(q.pop() == nil)
+        #expect(!q.isEmpty)
+        q.release()
+        #expect(q.pop()?.request.url == u("https://a.com"))
+    }
+
     /// Final review I7: lowering the limit trims right away.
     @Test func historyTrim() {
         var h = History()

@@ -5,11 +5,15 @@ struct URLyBirdApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
 
     var body: some Scene {
-        MenuBarExtra("URLy Bird", systemImage: "bird") {
-            MenuBarContent(model: appDelegate.model)
-        }
-        Settings {
-            SettingsView(model: appDelegate.model)
-        }
+        // Windows and the menu bar item are AppKit-managed (WindowManager,
+        // StatusItemController); this scene only supplies the app menu's
+        // Settings command while a window is open.
+        Settings { EmptyView() }
+            .commands {
+                CommandGroup(replacing: .appSettings) {
+                    Button("Settings...") { appDelegate.model.showSettings() }
+                        .keyboardShortcut(",")
+                }
+            }
     }
 }

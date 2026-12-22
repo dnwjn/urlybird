@@ -67,6 +67,15 @@ import Testing
         #expect(partial.rules[0].target == "com.apple.Safari")
         #expect(partial.historyLimit == 200)
         #expect(partial.paletteHotkey == Hotkey(key: "l", modifiers: [.option, .command]))
+        #expect(partial.showMenuBarItem == true)
+    }
+
+    @Test func menuBarItemSettingRoundTrips() throws {
+        var config = Config()
+        config.showMenuBarItem = false
+        let data = try ConfigCodec.encode(config)
+        #expect(String(decoding: data, as: UTF8.self).contains(#""showMenuBarItem" : false"#))
+        #expect(try ConfigCodec.decode(data).showMenuBarItem == false)
     }
 
     @Test func invalidJSONThrows() {

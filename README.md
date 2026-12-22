@@ -7,7 +7,8 @@ A small macOS menu-bar app that you set as your default browser. Every link you 
 - **Clean links:** unwraps Outlook SafeLinks, Google, LinkedIn, Facebook, Instagram, YouTube and Slack redirects, and strips tracking parameters (`utm_*`, `fbclid`, `gclid`, ...). Offline, no network calls.
 - **Picker:** appears at the cursor. Use `1-9` or a letter to open, `⇧` + key to open and always use that target for the site, `⌘C` to copy, `esc` to cancel.
 - **Command palette:** `⌥⌘L` (configurable). Paste or type a link, or search recent links. Pick with `⌘1-9`.
-- **Recent links** in the menu bar: open again somewhere else, or copy the clean or original link.
+- **App window:** open URLy Bird to paste a link and pick where it goes, browse and search recent links, and get to Settings. It shows when you start the app yourself, not when a link starts it.
+- **Menu bar item** (can be hidden in Settings → General): quick actions (open the window or palette, open or clean the link on the clipboard) and the last 10 links, to open again somewhere else or copy the clean or original link.
 
 ## Build and install
 
@@ -17,7 +18,9 @@ Requires macOS 15+ and Xcode (Swift 6).
 scripts/bundle.sh   # builds, signs ad hoc, installs to ~/Applications/URLy Bird.app
 ```
 
-Then open URLy Bird, choose **Settings... → General → Make Default Browser**, and confirm the system prompt.
+Then open URLy Bird, click **Make Default** in its window (or Settings → General), and confirm the system prompt.
+
+Open points and manual checks are tracked in [TODO.md](TODO.md).
 
 Tests: `swift test`. `URLYBIRD_LIVE=1 swift test --filter ZenLiveCheck` prints the targets found in your real Zen profile (read-only).
 
@@ -52,7 +55,7 @@ A SwiftPM package with four layers. Dependencies only point down:
 
 | Target | Role |
 |---|---|
-| `URLyBird` | The app: picker/palette panel, menu bar, settings. Never branches on browser type. |
+| `URLyBird` | The app: picker/palette panel, main window, menu bar item, settings. Never branches on browser type. |
 | `URLyBirdPlatform` | macOS side effects: launching, receiving links, hotkey, config/history files. |
 | `URLyBirdBrowsers` | One `BrowserAdapter` per browser family: discovers profiles, containers and spaces, and describes launches as `LaunchCommand` values. |
 | `URLyBirdCore` | Models and logic: config, refine pipeline, rules, routing, history. Foundation only. |

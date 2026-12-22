@@ -16,9 +16,15 @@ final class AppModel {
     @ObservationIgnored let files = DiskFileReader()
     @ObservationIgnored private let logger = Logger(subsystem: "dev.urlybird.URLyBird", category: "router")
     @ObservationIgnored private var intake: URLIntake?
-    @ObservationIgnored private var queue = LinkQueue()
+    /// Held until `start()` has scanned the browsers, so a link that launched
+    /// the app gets a full picker.
+    @ObservationIgnored private var queue = LinkQueue(held: true)
+    /// A link or file came in (used to decide whether launch shows the window).
+    @ObservationIgnored private(set) var receivedLink = false
     @ObservationIgnored private var iconCache: [String: NSImage] = [:]
     @ObservationIgnored private(set) lazy var picker = PickerController(model: self)
+    @ObservationIgnored private(set) lazy var windows = WindowManager(model: self)
+    @ObservationIgnored private(set) lazy var statusItem = StatusItemController(model: self)
     @ObservationIgnored private let hotkeys = HotkeyCenter()
     @ObservationIgnored private var registeredHotkey: Hotkey?
     private(set) var hotkeyError: String?
@@ -41,6 +47,9 @@ final class AppModel {
         rescan()
         registerHotkey()
         historyStore.trim(to: config.historyLimit)
+        statusItem.start()
+        queue.release()
+        drain()
     }
 
     // MARK: Palette hotkey
@@ -69,6 +78,28 @@ final class AppModel {
         picker.showPalette()
     }
 
+    func showMain() { windows.showMain() }
+    func showSettings() { windows.showSettings() }
+
+    /// The link on the clipboard, if it holds one.
+    func clipboardURL() -> URL? {
+        NSPasteboard.general.string(forType: .string).flatMap(URLInput.typed)
+    }
+
+    /// Quick action: show the picker for the link on the clipboard.
+    func openClipboardLink() {
+        guard let url = clipboardURL() else { return NSSound.beep() }
+        handle(LinkRequest(url: url, mode: .palette))
+    }
+
+    /// Quick action: replace the clipboard link with its cleaned version.
+    func cleanClipboardLink() {
+        guard let url = clipboardURL() else { return NSSound.beep() }
+        let refined = Refiner(settings: config.refine).refine(url)
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(refined.absoluteString, forType: .string)
+    }
+
     /// Recent links: show the picker again for an earlier link.
     func reopen(_ entry: HistoryEntry) {
         handle(LinkRequest(url: entry.refined, sourceApp: entry.sourceApp, mode: .reopen))
@@ -87,6 +118,7 @@ final class AppModel {
             logger.notice("ignored link with scheme \(request.url.scheme ?? "-", privacy: .public)")
             return
         }
+        receivedLink = true
         guard queue.push(request) else { return }
         drain()
     }

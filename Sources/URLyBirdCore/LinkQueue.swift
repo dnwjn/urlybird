@@ -23,10 +23,18 @@ public struct LinkQueue: Sendable {
 
     private var items: [QueuedLink] = []
     private var lastPushed: LinkRequest?
+    /// While held, links are kept but not handed out (the app is starting).
+    public private(set) var isHeld: Bool
 
-    public init() {}
+    public init(held: Bool = false) {
+        isHeld = held
+    }
 
     public var isEmpty: Bool { items.isEmpty }
+
+    public mutating func release() {
+        isHeld = false
+    }
 
     @discardableResult
     public mutating func push(_ request: LinkRequest) -> Bool {
@@ -47,6 +55,6 @@ public struct LinkQueue: Sendable {
     }
 
     public mutating func pop() -> QueuedLink? {
-        items.isEmpty ? nil : items.removeFirst()
+        isHeld || items.isEmpty ? nil : items.removeFirst()
     }
 }
