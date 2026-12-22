@@ -37,7 +37,7 @@ Zen can't be told from outside to open a link in a given space, but it can open 
 
 URLy Bird then shows targets like "Zen · Work" and opens `ext+container:name=Work&url=...` in Zen.
 
-Quick check: `open -a Zen 'ext+container:name=Work&url=https://example.com'` should land in your Work space.
+Quick check: `open -b app.zen-browser.zen 'ext+container:name=Work&url=https://example.com'` should land in your Work space.
 
 ## Config
 
