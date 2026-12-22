@@ -120,6 +120,7 @@ final class PickerController {
         if isShowing { logger.notice("closed") }
         removeKeyMonitor()
         panel?.onResignKey = nil
+        panel?.onBecomeKey = nil
         panel?.orderOut(nil)
         if refocus, let previousApp, previousApp != NSRunningApplication.current {
             previousApp.activate()
@@ -138,6 +139,7 @@ final class PickerController {
         panel.setContentSize(hosting.fittingSize)
         if centered { center(panel) } else { position(panel, at: point) }
         installKeyMonitor()
+        panel.onBecomeKey = { [weak self] in self?.state.focusRequests += 1 }
         if centered { NSApp.activate() } // the text field needs real focus
         panel.makeKeyAndOrderFront(nil)
         if !panel.isKeyWindow {
