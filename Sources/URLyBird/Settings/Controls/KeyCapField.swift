@@ -38,19 +38,22 @@ struct KeyCapField: View {
         .onReceive(NotificationCenter.default.publisher(for: NSWindow.didResignKeyNotification)) { _ in stop() }
     }
 
+    /// The same in every state, so the column doesn't shift: empty, set, recording.
+    static let size = CGSize(width: 26, height: 24)
+
     @ViewBuilder private var cap: some View {
         if recording {
             Text(letter?.uppercased() ?? " ")
                 .font(ControlStyle.keycapFont)
-                .frame(width: 26, height: 24)
+                .frame(width: Self.size.width, height: Self.size.height)
                 .fieldWell(active: true)
         } else if let letter {
-            Keycap(label: letter.uppercased()).frame(minWidth: 26)
+            Keycap(label: letter.uppercased(), size: Self.size)
         } else {
             Image(systemName: "plus")
                 .font(.caption.weight(.semibold))
                 .foregroundStyle(.tertiary)
-                .frame(width: 26, height: 24)
+                .frame(width: Self.size.width, height: Self.size.height)
                 .overlay(RoundedRectangle(cornerRadius: 5).strokeBorder(style: StrokeStyle(lineWidth: 1, dash: [3, 2])).foregroundStyle(.tertiary))
                 .contentShape(Rectangle())
         }

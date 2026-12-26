@@ -17,13 +17,16 @@ enum ControlStyle {
 struct Keycap: View {
     let label: String
     var dimmed = false
+    /// A fixed size, for keycaps that must line up (the target letters).
+    var size: CGSize?
 
     var body: some View {
         Text(label)
             .font(ControlStyle.keycapFont)
             .foregroundStyle(dimmed ? .secondary : .primary)
-            .frame(minWidth: 22, minHeight: 22)
-            .padding(.horizontal, 4)
+            .frame(minWidth: size == nil ? 22 : nil, minHeight: size == nil ? 22 : nil)
+            .padding(.horizontal, size == nil ? 4 : 0)
+            .frame(width: size?.width, height: size?.height)
             .background(
                 RoundedRectangle(cornerRadius: 5)
                     .fill(Color(nsColor: .controlColor))
