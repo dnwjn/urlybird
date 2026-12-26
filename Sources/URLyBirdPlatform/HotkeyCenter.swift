@@ -17,6 +17,12 @@ public final class HotkeyCenter {
 
     public init() {}
 
+    /// The event handler holds an unretained pointer to `self`, so it must be
+    /// removed before `self` goes away.
+    isolated deinit {
+        unregister()
+    }
+
     /// Registers `hotkey` and only then drops the previous one, so a shortcut
     /// that's invalid or taken leaves the old one working.
     public func register(_ hotkey: Hotkey, action: @escaping () -> Void) throws {
