@@ -59,6 +59,39 @@ import URLyBirdCore
         #expect(targets.map(\.target.id) == ["org.mozilla.firefox", "org.mozilla.firefox?profile=work"])
     }
 
+    /// Firefox and Developer Edition share the `Firefox` folder. Each install's
+    /// default is the profile its own app last ran (`compatibility.ini`), and
+    /// another install's default isn't listed again.
+    var twoInstalls: InMemoryFileReader {
+        var f = InMemoryFileReader()
+        f.put(appSupport: "Firefox/profiles.ini", Fixture.data("firefox-two-installs-profiles.ini"))
+        f.put(appSupport: "Firefox/Profiles/r1.default-release/compatibility.ini",
+              Data("[Compatibility]\nLastPlatformDir=/Applications/Firefox.app/Contents/Resources\n".utf8))
+        f.put(appSupport: "Firefox/Profiles/d1.dev-edition-default/compatibility.ini",
+              Data("[Compatibility]\nLastPlatformDir=/Applications/Firefox Developer Edition.app/Contents/Resources\n".utf8))
+        return f
+    }
+
+    @Test func geckoEachInstallGetsItsOwnDefault() {
+        let release = GeckoAdapter().discoverTargets(for: firefox, files: twoInstalls)
+        #expect(release.map(\.target.id) == ["org.mozilla.firefox", "org.mozilla.firefox?profile=Work"])
+
+        let devApp = app("org.mozilla.firefoxdeveloperedition", "Firefox Developer Edition")
+        let dev = GeckoAdapter().discoverTargets(for: devApp, files: twoInstalls)
+        #expect(dev.map(\.target.id) == ["org.mozilla.firefoxdeveloperedition", "org.mozilla.firefoxdeveloperedition?profile=Work"])
+        #expect(dev.map(\.label) == ["Firefox Developer Edition", "Firefox Developer Edition · Work"])
+    }
+
+    @Test func geckoUnknownInstallKeepsOldBehaviour() {
+        // No compatibility.ini to tell the installs apart: first [Install] default, all profiles listed.
+        var files = InMemoryFileReader()
+        files.put(appSupport: "Firefox/profiles.ini", Fixture.data("firefox-two-installs-profiles.ini"))
+        let nightly = GeckoAdapter().discoverTargets(for: app("org.mozilla.nightly", "Firefox Nightly"), files: files)
+        #expect(nightly.map(\.target.id) == [
+            "org.mozilla.nightly", "org.mozilla.nightly?profile=dev-edition-default", "org.mozilla.nightly?profile=Work",
+        ])
+    }
+
     @Test func geckoLaunch() {
         let adapter = GeckoAdapter()
         let other = Target(app: "org.mozilla.firefox", params: ["profile": "Default Profile"])

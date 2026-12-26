@@ -15,7 +15,7 @@ public struct ZenAdapter: BrowserAdapter {
 
     public func discoverTargets(for app: InstalledApp, files: any FileReader) -> [DiscoveredTarget] {
         let gecko = GeckoAdapter(members: [Self.member])
-        let profiles = gecko.profiles(supportPath: Self.member.supportPath, files: files)
+        let profiles = gecko.profiles(supportPath: Self.member.supportPath, files: files, appPath: app.bundleURL.path)
         guard !profiles.isEmpty else { return [DiscoveredTarget(target: Target(app: app.bundleId), label: app.name)] }
 
         return profiles.flatMap { profile -> [DiscoveredTarget] in

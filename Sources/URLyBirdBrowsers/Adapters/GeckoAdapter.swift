@@ -33,7 +33,7 @@ public struct GeckoAdapter: BrowserAdapter {
 
     public func discoverTargets(for app: InstalledApp, files: any FileReader) -> [DiscoveredTarget] {
         guard let member = members.first(where: { $0.bundleId == app.bundleId }) else { return [] }
-        let profiles = profiles(supportPath: member.supportPath, files: files)
+        let profiles = profiles(supportPath: member.supportPath, files: files, appPath: app.bundleURL.path)
         guard !profiles.isEmpty else { return [DiscoveredTarget(target: Target(app: app.bundleId), label: app.name)] }
         return profiles.map { profile in
             profile.isDefault
@@ -53,24 +53,46 @@ public struct GeckoAdapter: BrowserAdapter {
     }
 
     /// Profiles in `<supportPath>/profiles.ini`, default first, then file order.
-    public func profiles(supportPath: String, files: any FileReader) -> [GeckoProfile] {
+    ///
+    /// Apps that share a folder (Firefox, Developer Edition, Nightly) each have
+    /// an `[Install...]` section naming their default profile. The section that
+    /// belongs to `appPath` is found through the default profile's
+    /// `compatibility.ini`, which records the app that last ran it. Defaults of
+    /// the other installs are left out, so they aren't listed under every app.
+    /// Without that information the first `[Install...]` section is used.
+    public func profiles(supportPath: String, files: any FileReader, appPath: String? = nil) -> [GeckoProfile] {
         let base = files.appSupport(supportPath)
         guard let data = files.read(base.appending(path: "profiles.ini")) else { return [] }
         let sections = INI.parse(String(decoding: data, as: UTF8.self))
-        let installDefault = sections.first { $0.section.hasPrefix("Install") }?.values["Default"]
         let raw = sections.filter { $0.section.hasPrefix("Profile") }.compactMap { s -> (name: String, path: String, flag: Bool, relative: Bool)? in
             guard let name = s.values["Name"], let path = s.values["Path"] else { return nil }
             return (name, path, s.values["Default"] == "1", s.values["IsRelative"] != "0")
         }
-        let defaultPath = installDefault.flatMap { d in raw.first { $0.path == d }?.path }
+        let url = { (p: (name: String, path: String, flag: Bool, relative: Bool)) in
+            p.relative ? base.appending(path: p.path) : URL(fileURLWithPath: p.path)
+        }
+        let installDefaults = sections.filter { $0.section.hasPrefix("Install") }.compactMap { $0.values["Default"] }
+            .filter { d in raw.contains { $0.path == d } }
+
+        // Which app last ran each install's default profile.
+        let owner = { (path: String) -> String? in
+            guard let p = raw.first(where: { $0.path == path }),
+                  let ini = files.read(url(p).appending(path: "compatibility.ini")) else { return nil }
+            return INI.parse(String(decoding: ini, as: UTF8.self)).first { $0.section == "Compatibility" }?.values["LastPlatformDir"]
+        }
+        let ours = { (dir: String?) -> Bool in
+            guard let dir, let appPath else { return false }
+            return dir == appPath || dir.hasPrefix(appPath + "/")
+        }
+        let mine = installDefaults.first { ours(owner($0)) }
+        let others: Set<String> = mine == nil ? [] : Set(installDefaults.filter { $0 != mine && owner($0) != nil && !ours(owner($0)) })
+
+        let defaultPath = mine
+            ?? installDefaults.first
             ?? raw.first { $0.flag }?.path
             ?? raw.first?.path
-        let profiles = raw.map { p in
-            GeckoProfile(
-                name: p.name,
-                path: p.relative ? base.appending(path: p.path) : URL(fileURLWithPath: p.path),
-                isDefault: p.path == defaultPath
-            )
+        let profiles = raw.filter { !others.contains($0.path) }.map { p in
+            GeckoProfile(name: p.name, path: url(p), isDefault: p.path == defaultPath)
         }
         return profiles.filter(\.isDefault) + profiles.filter { !$0.isDefault }
     }
