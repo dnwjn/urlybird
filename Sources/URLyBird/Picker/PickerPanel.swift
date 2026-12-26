@@ -1,4 +1,5 @@
 import AppKit
+import os
 
 /// Borderless floating panel that takes keyboard focus without activating the app.
 final class PickerPanel: NSPanel {
@@ -24,6 +25,11 @@ final class PickerPanel: NSPanel {
 
     override var canBecomeKey: Bool { true }
     override var canBecomeMain: Bool { false }
+
+    override func becomeKey() {
+        super.becomeKey()
+        Logger(subsystem: "dev.urlybird.URLyBird", category: "picker").notice("focused appActive=\(NSApp.isActive)")
+    }
 
     override func resignKey() {
         super.resignKey()

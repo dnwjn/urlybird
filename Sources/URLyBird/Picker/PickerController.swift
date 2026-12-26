@@ -151,7 +151,8 @@ final class PickerController {
             panel.makeKeyAndOrderFront(nil)
         }
         panel.onResignKey = { [weak self] in self?.close(refocus: false) }
-        logger.notice("shown mode=\(String(describing: self.state.mode), privacy: .public) key=\(panel.isKeyWindow) appActive=\(NSApp.isActive)")
+        // Focus arrives later (after NSApp.activate()); PickerPanel logs "focused" then.
+        logger.notice("shown mode=\(String(describing: self.state.mode), privacy: .public)")
     }
 
     private func position(_ panel: NSPanel, at point: NSPoint) {
