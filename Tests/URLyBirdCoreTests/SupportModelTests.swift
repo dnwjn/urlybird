@@ -132,6 +132,15 @@ private func entry(_ url: String, at seconds: TimeInterval) -> HistoryEntry {
         #expect(many == ["1", "2", "3", "4", "5", "6", "7", "8", "9", nil, nil, nil])
     }
 
+    @Test func letterShortcutInput() {
+        #expect(PickerShortcuts.letter(from: "p") == "p")
+        #expect(PickerShortcuts.letter(from: "pQ") == "q")   // typing over the old letter
+        #expect(PickerShortcuts.letter(from: "3") == nil)    // digits are the automatic 1-9
+        #expect(PickerShortcuts.letter(from: "é") == nil)
+        #expect(PickerShortcuts.letter(from: "-") == nil)
+        #expect(PickerShortcuts.letter(from: "") == nil)
+    }
+
     @Test func pickerInputModes() {
         let keys: [String?] = ["1", "2", "w"]
         #expect(PickerInput.action(for: .character("2"), modifiers: [], mode: .picker, shortcuts: keys) == .open(index: 1))

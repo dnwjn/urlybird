@@ -69,11 +69,15 @@ private struct TargetRow: View {
             }
             TextField("key", text: Binding(
                 get: { item.hotkey ?? "" },
-                set: { item.hotkey = $0.isEmpty ? nil : String($0.suffix(1)).lowercased() }
+                set: { text in
+                    if text.isEmpty { item.hotkey = nil; return }
+                    // Only a-z: digits are the automatic 1-9, so they'd be ignored in the picker.
+                    if let letter = PickerShortcuts.letter(from: text) { item.hotkey = letter }
+                }
             ))
             .frame(width: 36)
             .multilineTextAlignment(.center)
-            .help("Optional letter shortcut in the picker")
+            .help("Optional letter shortcut in the picker (a-z; 1-9 are assigned automatically)")
         }
         .opacity(item.available ? 1 : 0.5)
     }

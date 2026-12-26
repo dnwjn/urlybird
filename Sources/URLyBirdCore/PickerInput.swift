@@ -21,6 +21,13 @@ public enum PickerAction: Equatable, Sendable {
 }
 
 public enum PickerShortcuts {
+    /// The letter to use from what was typed in a target's shortcut field, or
+    /// nil if it's not a-z. Digits are left to the automatic 1-9.
+    public static func letter(from text: String) -> String? {
+        guard let c = text.lowercased().last, ("a"..."z").contains(c), c.isASCII else { return nil }
+        return String(c)
+    }
+
     /// Custom letters are kept (first wins, digits ignored); the rest get 1–9 in order.
     public static func assign(_ customKeys: [String?]) -> [String?] {
         var used = Set<String>()
