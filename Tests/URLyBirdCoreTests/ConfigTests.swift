@@ -70,6 +70,28 @@ import Testing
         #expect(partial.showMenuBarItem == true)
     }
 
+    @Test func handWrittenRuleTargetsAreCanonicalised() throws {
+        let json = #"""
+        {"rules":[
+          {"target":"app.zen-browser.zen?space=Work&container=Work"},
+          {"target":"com.google.Chrome?profile=Client X"},
+          {"target":"com.google.Chrome?profile=Client%20%26%20Co"},
+          {"target":"com.example.app?x=%ZZ"}
+        ]}
+        """#
+        let rules = try ConfigCodec.decode(Data(json.utf8)).rules
+        #expect(rules.map(\.target) == [
+            "app.zen-browser.zen?container=Work&space=Work",
+            "com.google.Chrome?profile=Client%20X",
+            "com.google.Chrome?profile=Client%20%26%20Co",
+            "com.example.app?x=%ZZ",
+        ])
+        #expect(Rule(target: "app.zen-browser.zen?space=Work&container=Work").target == "app.zen-browser.zen?container=Work&space=Work")
+        var edited = Rule(target: "com.apple.Safari")
+        edited.target = "app.zen-browser.zen?space=Work&container=Work"
+        #expect(edited.target == "app.zen-browser.zen?container=Work&space=Work")
+    }
+
     @Test func menuBarItemSettingRoundTrips() throws {
         var config = Config()
         config.showMenuBarItem = false

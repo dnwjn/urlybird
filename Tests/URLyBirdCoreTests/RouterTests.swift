@@ -129,6 +129,14 @@ private let githubToWork = Rule(matcher: .domain("github.com"), target: zenWork.
         #expect(result.decision == .open(zenWork))
     }
 
+    @Test func handWrittenTargetIdMatches() {
+        let json = #"{"rules":[{"matcher":{"type":"domain","value":"github.com"},"target":"app.zen-browser.zen?space=Work&container=Work"}]}"#
+        let config = try! ConfigCodec.decode(Data(json.utf8))
+        let catalog = Catalog.merge(entries: [], discovered: discovered(zenWork))
+        let result = Router.decide(request("https://github.com"), config: config, catalog: catalog, calendar: calendar)
+        #expect(result.decision == .open(zenWork))
+    }
+
     @Test func unknownTargetIdFallsBackToPicker() {
         let rule = Rule(matcher: .domain("github.com"), target: "com.example.gone")
         let catalog = Catalog.merge(entries: [], discovered: discovered(safari))

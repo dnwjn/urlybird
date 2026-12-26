@@ -9,8 +9,14 @@ public struct Rule: Codable, Equatable, Identifiable, Sendable {
     public var sourceApps: [String]?
     public var matcher: URLMatcher?
     public var time: TimeCondition?
-    /// `Target.id` of the target to open.
-    public var target: String
+    /// `Target.id` of the target to open, always in canonical form (sorted
+    /// keys, standard percent-encoding) so it compares equal to discovered
+    /// targets even when written by hand. An id that doesn't parse is kept.
+    public var target: String {
+        didSet { if target != oldValue { target = Self.canonical(target) } }
+    }
+
+    static func canonical(_ id: String) -> String { Target(id: id)?.id ?? id }
 
     public init(
         id: UUID = UUID(),
@@ -27,7 +33,7 @@ public struct Rule: Codable, Equatable, Identifiable, Sendable {
         self.sourceApps = sourceApps
         self.matcher = matcher
         self.time = time
-        self.target = target
+        self.target = Self.canonical(target)
     }
 
     enum CodingKeys: String, CodingKey { case id, name, enabled, sourceApps, matcher, time, target }
@@ -40,7 +46,7 @@ public struct Rule: Codable, Equatable, Identifiable, Sendable {
         sourceApps = try c.decodeIfPresent([String].self, forKey: .sourceApps)
         matcher = try c.decodeIfPresent(URLMatcher.self, forKey: .matcher)
         time = try c.decodeIfPresent(TimeCondition.self, forKey: .time)
-        target = try c.decode(String.self, forKey: .target)
+        target = Self.canonical(try c.decode(String.self, forKey: .target))
     }
 }
 
