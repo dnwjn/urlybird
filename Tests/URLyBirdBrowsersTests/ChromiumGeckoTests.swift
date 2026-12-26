@@ -22,8 +22,9 @@ import URLyBirdCore
 
     @Test func chromiumDiscoversProfiles() {
         let targets = ChromiumAdapter().discoverTargets(for: chrome, files: chromeFiles)
-        #expect(targets.map(\.target.id) == ["com.google.Chrome?profile=Personal", "com.google.Chrome?profile=Client%20X"])
-        #expect(targets.map(\.label) == ["Google Chrome · Personal", "Google Chrome · Client X"])
+        // The plain app target stays, so a rule made on a Mac with one profile still works here.
+        #expect(targets.map(\.target.id) == ["com.google.Chrome", "com.google.Chrome?profile=Personal", "com.google.Chrome?profile=Client%20X"])
+        #expect(targets.map(\.label) == ["Google Chrome (last used profile)", "Google Chrome · Personal", "Google Chrome · Client X"])
     }
 
     @Test func chromiumSingleProfileHasNoParam() {

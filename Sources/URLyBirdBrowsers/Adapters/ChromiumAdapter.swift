@@ -29,7 +29,10 @@ public struct ChromiumAdapter: BrowserAdapter {
         guard profiles.count > 1 else {
             return [DiscoveredTarget(target: Target(app: app.bundleId), label: app.name)]
         }
-        return profiles.map {
+        // The plain target is always offered: it opens the last used profile, and a
+        // rule made on a Mac with a single profile keeps working on this one.
+        let plain = DiscoveredTarget(target: Target(app: app.bundleId), label: "\(app.name) (last used profile)")
+        return [plain] + profiles.map {
             DiscoveredTarget(target: Target(app: app.bundleId, params: ["profile": $0.name]), label: "\(app.name) · \($0.name)")
         }
     }
