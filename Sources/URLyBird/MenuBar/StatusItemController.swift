@@ -58,8 +58,10 @@ final class StatusItemController: NSObject, NSMenuDelegate {
 
         menu.addItem(ActionItem("Open URLy Bird") { model.showMain() })
         let palette = ActionItem("Open Palette") { model.showPalette() }
-        palette.keyEquivalent = model.config.paletteHotkey.key.lowercased()
-        palette.keyEquivalentModifierMask = Self.mask(model.config.paletteHotkey.modifiers)
+        if let hotkey = model.activeHotkey {
+            palette.keyEquivalent = hotkey.key.lowercased()
+            palette.keyEquivalentModifierMask = Self.mask(hotkey.modifiers)
+        }
         menu.addItem(palette)
         menu.addItem(ActionItem("Open Link from Clipboard...") { model.openClipboardLink() })
         menu.addItem(ActionItem("Clean Link on Clipboard") { model.cleanClipboardLink() })

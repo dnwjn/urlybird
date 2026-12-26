@@ -42,6 +42,18 @@ public struct Hotkey: Codable, Equatable, Sendable {
     }
 
     public static let `default` = Hotkey(key: "l", modifiers: [.option, .command])
+
+    /// Keys a global shortcut can use: they have a fixed key code on every layout.
+    public static let allowedKeys: Set<String> = Set("abcdefghijklmnopqrstuvwxyz0123456789".map(String.init))
+
+    /// Why this can't be the palette shortcut, or nil if it can.
+    public var problem: String? {
+        if !Self.allowedKeys.contains(key.lowercased()) { return "Use a letter a-z or a digit 0-9." }
+        if modifiers.isEmpty { return "Add ⌘, ⌥ or ⌃." }
+        if !modifiers.contains(where: { $0 != .shift }) { return "⇧ alone isn't enough: add ⌘, ⌥ or ⌃, or the shortcut would catch normal typing." }
+        if modifiers == [.command] { return "⌘ alone isn't enough: apps use almost every ⌘ shortcut (⌘L, ⌘1, ...). Add ⌥, ⌃ or ⇧." }
+        return nil
+    }
 }
 
 /// The whole user configuration, stored in `~/.config/urlybird/config.json`.

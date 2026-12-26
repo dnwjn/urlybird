@@ -100,6 +100,21 @@ import Testing
         #expect(try ConfigCodec.decode(data).showMenuBarItem == false)
     }
 
+    @Test func hotkeyValidation() {
+        #expect(Hotkey.default.problem == nil)
+        #expect(Hotkey(key: "u", modifiers: [.control, .option]).problem == nil)
+        #expect(Hotkey(key: "7", modifiers: [.command, .shift]).problem == nil)
+        #expect(Hotkey(key: "u", modifiers: [.control]).problem == nil)
+        #expect(Hotkey(key: "l", modifiers: [.command]).problem?.contains("⌘ alone") == true) // would steal ⌘L
+        #expect(Hotkey(key: "1", modifiers: [.command]).problem != nil)
+        #expect(Hotkey(key: "l", modifiers: [.shift]).problem?.contains("⇧ alone") == true) // just typing
+        #expect(Hotkey(key: "l", modifiers: []).problem == "Add ⌘, ⌥ or ⌃.")
+        #expect(Hotkey(key: "é", modifiers: [.option]).problem?.contains("a-z") == true)  // no fixed key code
+        #expect(Hotkey(key: "ab", modifiers: [.option]).problem != nil)
+        #expect(Hotkey(key: "", modifiers: [.option]).problem != nil)
+        #expect(Hotkey(key: "L", modifiers: [.option]).problem == nil)  // hand-written uppercase is fine
+    }
+
     @Test func invalidJSONThrows() {
         #expect(throws: (any Error).self) { try ConfigCodec.decode(Data("{".utf8)) }
     }

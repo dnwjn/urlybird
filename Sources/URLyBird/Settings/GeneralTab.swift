@@ -8,6 +8,9 @@ struct GeneralTab: View {
     @State private var isDefault = DefaultBrowser.isDefault()
     @State private var launchAtLogin = LoginItem.isEnabled
     @State private var message: String?
+    /// The shortcut being edited while it isn't valid yet (e.g. ⌘ turned off
+    /// before ⌃ is turned on). Nil when the buttons show the saved shortcut.
+    @State private var hotkeyDraft: Hotkey?
 
     var body: some View {
         Form {
@@ -52,10 +55,14 @@ struct GeneralTab: View {
                     }
                     TextField("", text: keyBinding).frame(width: 36).multilineTextAlignment(.center)
                 }
-                if let error = model.hotkeyError {
+                if let problem = hotkeyDraft?.problem {
+                    Text("\(problem) Until then \(model.config.paletteHotkey.display) keeps working.")
+                        .font(.caption).foregroundStyle(.secondary)
+                } else if let error = model.hotkeyError {
                     Text(error).font(.caption).foregroundStyle(.red)
                 }
             }
+            .onChange(of: model.config.paletteHotkey) { hotkeyDraft = nil } // edited elsewhere, e.g. in config.json
 
             Section("Config file") {
                 HStack {
@@ -97,26 +104,40 @@ struct GeneralTab: View {
 
     private var keyBinding: Binding<String> {
         Binding(
-            get: { model.config.paletteHotkey.key.uppercased() },
+            get: { shownHotkey.key.uppercased() },
             set: { text in
-                guard let c = text.lowercased().last, c.isLetter || c.isNumber else { return }
-                try? model.configStore.update { $0.paletteHotkey.key = String(c) }
+                guard let c = text.lowercased().last else { return }
+                var hotkey = shownHotkey
+                hotkey.key = String(c)
+                apply(hotkey)
             }
         )
     }
 
     private func modifierBinding(_ m: Modifier) -> Binding<Bool> {
         Binding(
-            get: { model.config.paletteHotkey.modifiers.contains(m) },
+            get: { shownHotkey.modifiers.contains(m) },
             set: { on in
-                try? model.configStore.update { config in
-                    var mods = config.paletteHotkey.modifiers.filter { $0 != m }
-                    if on { mods.append(m) }
-                    guard !mods.isEmpty else { return } // a global shortcut needs a modifier
-                    config.paletteHotkey.modifiers = Modifier.allCases.filter(mods.contains)
-                }
+                var hotkey = shownHotkey
+                var mods = hotkey.modifiers.filter { $0 != m }
+                if on { mods.append(m) }
+                hotkey.modifiers = Modifier.allCases.filter(mods.contains)
+                apply(hotkey)
             }
         )
+    }
+
+    private var shownHotkey: Hotkey { hotkeyDraft ?? model.config.paletteHotkey }
+
+    /// Saves the shortcut once it's valid; until then keep it as a draft, so
+    /// any combination can be reached one button at a time.
+    private func apply(_ hotkey: Hotkey) {
+        guard hotkey.problem == nil else {
+            hotkeyDraft = hotkey
+            return
+        }
+        hotkeyDraft = nil
+        try? model.configStore.update { $0.paletteHotkey = hotkey }
     }
 
     nonisolated static func symbol(_ m: Modifier) -> String {

@@ -2,6 +2,7 @@ import Carbon.HIToolbox
 import URLyBirdCore
 
 public enum HotkeyError: Error {
+    case invalid(String)
     case unsupportedKey(String)
     case registrationFailed(OSStatus)
 }
@@ -11,30 +12,27 @@ public enum HotkeyError: Error {
 public final class HotkeyCenter {
     private var hotKeyRef: EventHotKeyRef?
     private var handlerRef: EventHandlerRef?
+    private var nextID: UInt32 = 1
     fileprivate var action: (() -> Void)?
 
     public init() {}
 
+    /// Registers `hotkey` and only then drops the previous one, so a shortcut
+    /// that's invalid or taken leaves the old one working.
     public func register(_ hotkey: Hotkey, action: @escaping () -> Void) throws {
-        unregister()
+        if let problem = hotkey.problem { throw HotkeyError.invalid(problem) }
         guard let keyCode = Self.keyCodes[hotkey.key.lowercased()] else { throw HotkeyError.unsupportedKey(hotkey.key) }
+        installHandlerIfNeeded()
+
+        var newRef: EventHotKeyRef?
+        let id = EventHotKeyID(signature: OSType(0x5552_4C42), id: nextID) // 'URLB'
+        nextID += 1
+        let status = RegisterEventHotKey(UInt32(keyCode), Self.carbonModifiers(hotkey.modifiers), id, GetApplicationEventTarget(), 0, &newRef)
+        guard status == noErr, let newRef else { throw HotkeyError.registrationFailed(status) }
+
+        if let hotKeyRef { UnregisterEventHotKey(hotKeyRef) }
+        hotKeyRef = newRef
         self.action = action
-
-        var spec = EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyPressed))
-        let me = Unmanaged.passUnretained(self).toOpaque()
-        InstallEventHandler(GetApplicationEventTarget(), { _, _, userData in
-            guard let userData else { return noErr }
-            let center = Unmanaged<HotkeyCenter>.fromOpaque(userData).takeUnretainedValue()
-            DispatchQueue.main.async { MainActor.assumeIsolated { center.action?() } }
-            return noErr
-        }, 1, &spec, me, &handlerRef)
-
-        let id = EventHotKeyID(signature: OSType(0x5552_4C42), id: 1) // 'URLB'
-        let status = RegisterEventHotKey(UInt32(keyCode), Self.carbonModifiers(hotkey.modifiers), id, GetApplicationEventTarget(), 0, &hotKeyRef)
-        guard status == noErr else {
-            unregister()
-            throw HotkeyError.registrationFailed(status)
-        }
     }
 
     public func unregister() {
@@ -43,6 +41,18 @@ public final class HotkeyCenter {
         hotKeyRef = nil
         handlerRef = nil
         action = nil
+    }
+
+    private func installHandlerIfNeeded() {
+        guard handlerRef == nil else { return }
+        var spec = EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyPressed))
+        let me = Unmanaged.passUnretained(self).toOpaque()
+        InstallEventHandler(GetApplicationEventTarget(), { _, _, userData in
+            guard let userData else { return noErr }
+            let center = Unmanaged<HotkeyCenter>.fromOpaque(userData).takeUnretainedValue()
+            DispatchQueue.main.async { MainActor.assumeIsolated { center.action?() } }
+            return noErr
+        }, 1, &spec, me, &handlerRef)
     }
 
     static func carbonModifiers(_ modifiers: [Modifier]) -> UInt32 {

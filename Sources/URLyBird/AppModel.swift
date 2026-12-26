@@ -26,7 +26,9 @@ final class AppModel {
     @ObservationIgnored private(set) lazy var windows = WindowManager(model: self)
     @ObservationIgnored private(set) lazy var statusItem = StatusItemController(model: self)
     @ObservationIgnored private let hotkeys = HotkeyCenter()
-    @ObservationIgnored private var registeredHotkey: Hotkey?
+    /// The palette shortcut that actually works right now; it can differ from
+    /// the config when a new one was invalid or taken.
+    private(set) var activeHotkey: Hotkey?
     private(set) var hotkeyError: String?
 
     private(set) var apps: [InstalledApp] = []
@@ -61,15 +63,20 @@ final class AppModel {
         } onChange: { [weak self] in
             Task { @MainActor in self?.registerHotkey() }
         }
-        guard hotkey != registeredHotkey else { return }
+        guard hotkey != activeHotkey else {
+            hotkeyError = nil
+            return
+        }
         do {
             try hotkeys.register(hotkey) { [weak self] in self?.picker.showPalette() }
-            registeredHotkey = hotkey
+            activeHotkey = hotkey
             hotkeyError = nil
             logger.notice("palette hotkey registered: \(hotkey.modifiers.map(\.rawValue).joined(separator: "+"), privacy: .public)+\(hotkey.key, privacy: .public)")
         } catch {
-            registeredHotkey = nil
-            hotkeyError = "Couldn't register the palette shortcut (it may be in use)."
+            // The old shortcut, if any, is still registered.
+            let reason = if case HotkeyError.invalid(let problem) = error { problem } else { "It may be in use by another app." }
+            let kept = activeHotkey.map { " \($0.display) still works." } ?? ""
+            hotkeyError = "Couldn't use \(hotkey.display) for the palette. \(reason)\(kept)"
             logger.error("hotkey: \(String(describing: error), privacy: .public)")
         }
     }

@@ -37,9 +37,11 @@ struct MainView: View {
                 .frame(width: 40, height: 40)
             VStack(alignment: .leading, spacing: 2) {
                 Text("URLy Bird").font(.title2.bold())
-                Text("Palette anywhere: \(model.config.paletteHotkey.display)")
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
+                if let hotkey = model.activeHotkey {
+                    Text("Palette anywhere: \(hotkey.display)")
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
+                }
             }
             Spacer()
             Button {
