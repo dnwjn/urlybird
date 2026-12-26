@@ -209,18 +209,8 @@ final class AppModel {
     }
 
     /// Persist the full target list (order, labels, visibility, shortcuts).
-    /// A label equal to the discovered default is stored as nil, so it follows renames.
     func saveTargets(_ items: [CatalogItem]) {
-        let defaults = Dictionary(discovered.map { ($0.target.id, $0.label) }, uniquingKeysWith: { a, _ in a })
-        let entries = items.map { item in
-            TargetEntry(
-                target: item.target,
-                label: item.label == defaults[item.id] ? nil : item.label,
-                hidden: item.hidden,
-                hotkey: item.hotkey?.isEmpty == true ? nil : item.hotkey
-            )
-        }
-        try? configStore.update { $0.targets = entries }
+        try? configStore.update { $0.targets = Catalog.entries(from: items, discovered: discovered) }
     }
 
     func saveRules(_ rules: [Rule]) {

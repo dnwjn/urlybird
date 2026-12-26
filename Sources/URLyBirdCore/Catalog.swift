@@ -34,7 +34,7 @@ public enum Catalog {
             let match = found[entry.target.id]
             items.append(CatalogItem(
                 target: entry.target,
-                label: entry.label ?? match?.label ?? entry.target.app,
+                label: entry.label ?? match?.label ?? fallbackLabel(entry.target),
                 hidden: entry.hidden,
                 hotkey: entry.hotkey,
                 available: match != nil
@@ -44,5 +44,24 @@ public enum Catalog {
             items.append(CatalogItem(target: d.target, label: d.label))
         }
         return items
+    }
+
+    /// Shown for a target whose app isn't on this Mac.
+    static func fallbackLabel(_ target: Target) -> String { target.app }
+
+    /// Config entries for `items`. A label equal to the default is stored as
+    /// nil, so it follows the app's own name. For a target missing on this Mac
+    /// the default is the bundle id placeholder, which must never be saved, or
+    /// it would replace the real name once the app is back.
+    public static func entries(from items: [CatalogItem], discovered: [DiscoveredTarget]) -> [TargetEntry] {
+        let defaults = Dictionary(discovered.map { ($0.target.id, $0.label) }, uniquingKeysWith: { a, _ in a })
+        return items.map { item in
+            TargetEntry(
+                target: item.target,
+                label: item.label == (defaults[item.id] ?? fallbackLabel(item.target)) ? nil : item.label,
+                hidden: item.hidden,
+                hotkey: item.hotkey?.isEmpty == true ? nil : item.hotkey
+            )
+        }
     }
 }

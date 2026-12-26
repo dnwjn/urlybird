@@ -51,6 +51,25 @@ private let githubToWork = Rule(matcher: .domain("github.com"), target: zenWork.
         #expect(items[1].hotkey == "o")
     }
 
+    @Test func entriesDropDefaultLabels() {
+        let items = Catalog.merge(entries: [TargetEntry(target: safari, label: "Safari!")], discovered: discovered(safari, chrome))
+        let entries = Catalog.entries(from: items, discovered: discovered(safari, chrome))
+        #expect(entries.map(\.label) == ["Safari!", nil])
+    }
+
+    @Test func entriesDontStoreFallbackLabelOfMissingApp() {
+        // Edge in the Trash: shown under its bundle id, saved (e.g. by a rescan)
+        // without that placeholder, so its real name returns once it's back.
+        let gone = Target(app: "com.microsoft.edgemac")
+        let labelled = Target(app: "com.example.labelled")
+        let entries = [TargetEntry(target: gone), TargetEntry(target: labelled, label: "Old")]
+        let items = Catalog.merge(entries: entries, discovered: discovered(safari))
+        let saved = Catalog.entries(from: items, discovered: discovered(safari))
+        #expect(saved.map(\.label) == [nil, "Old", nil])
+        let restored = Catalog.merge(entries: saved, discovered: discovered(safari, gone))
+        #expect(restored.first { $0.target == gone }?.label == "L:com.microsoft.edgemac")
+    }
+
     @Test func clickWithMatchingRuleOpens() {
         let catalog = Catalog.merge(entries: [], discovered: discovered(zenWork, safari))
         let result = Router.decide(request("https://github.com/example?utm_source=slack"), config: config(rules: [githubToWork]), catalog: catalog, calendar: calendar)
