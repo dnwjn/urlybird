@@ -2,29 +2,29 @@ import Foundation
 
 /// A redirect wrapper whose real destination sits in a query parameter.
 public struct UnwrapRule: Sendable {
-    /// Host equals this or is a subdomain of it. A trailing `.*` matches any
-    /// TLD (`google.*` matches `google.com`, `www.google.nl`, `google.co.uk`).
-    public var hostSuffix: String
+    /// The host equals one of these or is a subdomain of one.
+    public var hosts: [String]
+    /// Matches whole path segments: `/url` matches `/url` and `/url/x`,
+    /// not `/urlshortener`.
     public var pathPrefix: String?
     public var param: String
 
-    public init(hostSuffix: String, pathPrefix: String? = nil, param: String) {
-        self.hostSuffix = hostSuffix
+    public init(hosts: [String], pathPrefix: String? = nil, param: String) {
+        self.hosts = hosts
         self.pathPrefix = pathPrefix
         self.param = param
     }
 
+    public init(host: String, pathPrefix: String? = nil, param: String) {
+        self.init(hosts: [host], pathPrefix: pathPrefix, param: param)
+    }
+
     func matches(host: String, path: String) -> Bool {
-        if let pathPrefix, !path.hasPrefix(pathPrefix) { return false }
-        let host = host.lowercased()
-        if hostSuffix.hasSuffix(".*") {
-            let base = String(hostSuffix.dropLast(2))
-            let labels = host.split(separator: ".").map(String.init)
-            guard let i = labels.lastIndex(of: base) else { return false }
-            let tld = labels.count - i - 1
-            return tld == 1 || tld == 2
+        if let pathPrefix, path != pathPrefix, !path.hasPrefix(pathPrefix.hasSuffix("/") ? pathPrefix : pathPrefix + "/") {
+            return false
         }
-        return host == hostSuffix || host.hasSuffix("." + hostSuffix)
+        let host = host.lowercased()
+        return hosts.contains { host == $0 || host.hasSuffix("." + $0) }
     }
 }
 
@@ -33,14 +33,14 @@ public enum Unwrapper {
     public static let maxRounds = 5
 
     public static let builtIn: [UnwrapRule] = [
-        UnwrapRule(hostSuffix: "safelinks.protection.outlook.com", param: "url"),
-        UnwrapRule(hostSuffix: "google.*", pathPrefix: "/url", param: "q"),
-        UnwrapRule(hostSuffix: "google.*", pathPrefix: "/url", param: "url"),
-        UnwrapRule(hostSuffix: "linkedin.com", pathPrefix: "/redir/redirect", param: "url"),
-        UnwrapRule(hostSuffix: "l.facebook.com", pathPrefix: "/l.php", param: "u"),
-        UnwrapRule(hostSuffix: "l.instagram.com", param: "u"),
-        UnwrapRule(hostSuffix: "youtube.com", pathPrefix: "/redirect", param: "q"),
-        UnwrapRule(hostSuffix: "slack-redir.net", pathPrefix: "/link", param: "url"),
+        UnwrapRule(host: "safelinks.protection.outlook.com", param: "url"),
+        UnwrapRule(hosts: GoogleDomains.hosts, pathPrefix: "/url", param: "q"),
+        UnwrapRule(hosts: GoogleDomains.hosts, pathPrefix: "/url", param: "url"),
+        UnwrapRule(host: "linkedin.com", pathPrefix: "/redir/redirect", param: "url"),
+        UnwrapRule(host: "l.facebook.com", pathPrefix: "/l.php", param: "u"),
+        UnwrapRule(host: "l.instagram.com", param: "u"),
+        UnwrapRule(host: "youtube.com", pathPrefix: "/redirect", param: "q"),
+        UnwrapRule(host: "slack-redir.net", pathPrefix: "/link", param: "url"),
     ]
 
     public static func unwrap(_ url: URL, rules: [UnwrapRule] = builtIn) -> URL {

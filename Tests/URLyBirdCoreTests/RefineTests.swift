@@ -35,6 +35,29 @@ private func safelinks(_ inner: String) -> String {
         #expect(Unwrapper.unwrap(wrapped).absoluteString == "https://example.com/x?a=%2F&b=%C3%A9")
     }
 
+    @Test func unwrapsGoogleOnItsOwnDomains() {
+        for host in ["google.com", "www.google.nl", "www.google.co.uk", "google.com.au", "www.google.cat"] {
+            let wrapped = u("https://\(host)/url?q=https://example.com/x&sa=D")
+            #expect(Unwrapper.unwrap(wrapped).absoluteString == "https://example.com/x", "\(host)")
+        }
+    }
+
+    @Test func doesNotUnwrapLookalikeGoogleHosts() {
+        for host in ["google.evil.com", "www.google.evil.com", "google.com.evil.app", "google.co.evil", "google.xyz", "notgoogle.com"] {
+            let wrapped = u("https://\(host)/url?q=https://example.com/x")
+            #expect(Unwrapper.unwrap(wrapped) == wrapped, "\(host)")
+        }
+    }
+
+    @Test func pathPrefixMatchesWholeSegments() {
+        for path in ["/urlshortener", "/url2"] {
+            let notARedirect = u("https://www.google.com\(path)?q=https://example.com/x")
+            #expect(Unwrapper.unwrap(notARedirect) == notARedirect, "\(path)")
+        }
+        let deeper = u("https://www.linkedin.com/redir/redirect/x?url=https%3A%2F%2Fexample.com%2Fli")
+        #expect(Unwrapper.unwrap(deeper).absoluteString == "https://example.com/li")
+    }
+
     @Test func googleSearchIsNotARedirect() {
         let search = u("https://www.google.com/search?q=https://example.com")
         #expect(Unwrapper.unwrap(search) == search)
