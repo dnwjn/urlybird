@@ -18,12 +18,25 @@ final class StatusItemController: NSObject, NSMenuDelegate {
     /// Follows the setting from now on.
     func start() {
         guard let model else { return }
-        let show = withObservationTracking {
-            model.config.showMenuBarItem
+        let (show, error) = withObservationTracking {
+            (model.config.showMenuBarItem, model.configStore.loadError)
         } onChange: { [weak self] in
             Task { @MainActor in self?.start() }
         }
         setVisible(show)
+        updateIcon(error: error)
+    }
+
+    /// A broken config.json is easy to miss inside the menu, so the icon changes too.
+    private func updateIcon(error: String?) {
+        guard let button = item?.button else { return }
+        if let error {
+            button.image = NSImage(systemSymbolName: "exclamationmark.triangle", accessibilityDescription: "URLy Bird: config error")
+            button.toolTip = "URLy Bird: \(error). Using the last good version."
+        } else {
+            button.image = NSImage(systemSymbolName: "bird", accessibilityDescription: "URLy Bird")
+            button.toolTip = "URLy Bird"
+        }
     }
 
     private func setVisible(_ show: Bool) {
