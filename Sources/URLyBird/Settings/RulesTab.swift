@@ -102,7 +102,10 @@ struct RulesTab: View {
     private var testResult: (refined: String, outcome: String)? {
         guard let url = URLInput.typed(testText) else { return nil }
         let refined = Refiner(settings: model.config.refine).refine(url)
-        let rule = RuleEngine.firstMatch(in: rules, url: refined, sourceApp: nil, date: Date(), calendar: .current)
+        let catalog = model.catalog
+        let rule = RuleEngine.firstMatch(in: rules, url: refined, sourceApp: nil, date: Date(), calendar: .current) { rule in
+            catalog.contains { $0.id == rule.target && $0.available } // same fall-through as real links
+        }
         let outcome = rule.map { "Rule \"\($0.name ?? summary($0))\" → \(targetLabel($0.target))" } ?? "No rule matches → picker"
         return (refined.absoluteString, outcome + " (rules that need a source app are skipped here)")
     }

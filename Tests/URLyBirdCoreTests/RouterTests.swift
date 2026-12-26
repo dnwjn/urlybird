@@ -111,6 +111,24 @@ private let githubToWork = Rule(matcher: .domain("github.com"), target: zenWork.
         #expect(result.decision == .pick(preselected: nil))
     }
 
+    @Test func missingTargetFallsThroughToNextRule() {
+        // Per-Mac fallback: Zen · Work on the Mac that has it, Safari elsewhere.
+        let fallback = Rule(matcher: .domain("github.com"), target: safari.id)
+        let catalog = Catalog.merge(entries: [TargetEntry(target: zenWork)], discovered: discovered(safari))
+        let rules = [githubToWork, fallback]
+        let click = Router.decide(request("https://github.com"), config: config(rules: rules), catalog: catalog, calendar: calendar)
+        #expect(click.decision == .open(safari))
+        let palette = Router.decide(request("https://github.com", mode: .palette), config: config(rules: rules), catalog: catalog, calendar: calendar)
+        #expect(palette.decision == .pick(preselected: safari))
+    }
+
+    @Test func firstAvailableRuleStillWins() {
+        let other = Rule(matcher: .domain("github.com"), target: safari.id)
+        let catalog = Catalog.merge(entries: [], discovered: discovered(zenWork, safari))
+        let result = Router.decide(request("https://github.com"), config: config(rules: [githubToWork, other]), catalog: catalog, calendar: calendar)
+        #expect(result.decision == .open(zenWork))
+    }
+
     @Test func unknownTargetIdFallsBackToPicker() {
         let rule = Rule(matcher: .domain("github.com"), target: "com.example.gone")
         let catalog = Catalog.merge(entries: [], discovered: discovered(safari))

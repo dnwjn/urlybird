@@ -61,7 +61,8 @@ public enum RuleEngine {
         url: URL,
         sourceApp: String?,
         date: Date,
-        calendar: Calendar
+        calendar: Calendar,
+        where accept: (Rule) -> Bool = { _ in true }
     ) -> Rule? {
         rules.first { rule in
             guard rule.enabled, rule.hasConditions else { return false }
@@ -70,7 +71,7 @@ public enum RuleEngine {
             }
             if let matcher = rule.matcher, !matcher.matches(url) { return false }
             if let time = rule.time, !time.contains(date, calendar: calendar) { return false }
-            return true
+            return accept(rule)
         }
     }
 }

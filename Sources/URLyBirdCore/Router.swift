@@ -34,6 +34,8 @@ public enum Decision: Equatable, Sendable {
 public enum Router {
     /// Refine the link, then either open it via the first matching rule or
     /// show the picker. Only a click with an available rule target auto-opens.
+    /// A rule whose target isn't on this Mac is skipped, so a later rule can
+    /// act as a per-Mac fallback.
     public static func decide(
         _ request: LinkRequest,
         config: Config,
@@ -41,10 +43,12 @@ public enum Router {
         calendar: Calendar = .current
     ) -> (refined: URL, decision: Decision) {
         let refined = Refiner(settings: config.refine).refine(request.url)
+        let available = { (rule: Rule) in catalog.first { $0.id == rule.target && $0.available }?.target }
         let rule = RuleEngine.firstMatch(
-            in: config.rules, url: refined, sourceApp: request.sourceApp, date: request.date, calendar: calendar
+            in: config.rules, url: refined, sourceApp: request.sourceApp, date: request.date, calendar: calendar,
+            where: { available($0) != nil }
         )
-        let target = rule.flatMap { rule in catalog.first { $0.id == rule.target && $0.available }?.target }
+        let target = rule.flatMap(available)
         guard let target else { return (refined, .pick(preselected: nil)) }
         if request.mode == .click && !request.forcePicker { return (refined, .open(target)) }
         return (refined, .pick(preselected: target))
