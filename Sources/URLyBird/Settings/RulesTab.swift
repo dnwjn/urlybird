@@ -36,7 +36,8 @@ struct RulesTab: View {
                 }
                 if !suggestions.isEmpty {
                     Section("Suggestions") {
-                        ForEach(suggestions) { rule in
+                        // Suggestions get a new UUID each time they're built, so key them by content.
+                        ForEach(suggestions, id: \.suggestionKey) { rule in
                             HStack {
                                 Text("\(rule.name ?? "") (\(rule.matcher?.value ?? ""))")
                                 Spacer()
@@ -109,4 +110,9 @@ struct RulesTab: View {
         let outcome = rule.map { "Rule \"\($0.name ?? summary($0))\" → \(targetLabel($0.target))" } ?? "No rule matches → picker"
         return (refined.absoluteString, outcome + " (rules that need a source app are skipped here)")
     }
+}
+
+private extension Rule {
+    /// Stable identity for a suggested rule: what it matches and where it goes.
+    var suggestionKey: String { "\(target) \(matcher?.kind ?? "") \(matcher?.value ?? "")" }
 }
