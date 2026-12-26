@@ -51,6 +51,12 @@ private let githubToWork = Rule(matcher: .domain("github.com"), target: zenWork.
         #expect(items[1].hotkey == "o")
     }
 
+    @Test func defaultLabelComesFromDiscoveryOrApp() {
+        let found = [DiscoveredTarget(target: Target(app: "a.b"), label: "Browser")]
+        #expect(Catalog.defaultLabel(for: Target(app: "a.b"), discovered: found) == "Browser")
+        #expect(Catalog.defaultLabel(for: Target(app: "x.y"), discovered: found) == "x.y")
+    }
+
     @Test func entriesDropDefaultLabels() {
         let items = Catalog.merge(entries: [TargetEntry(target: safari, label: "Safari!")], discovered: discovered(safari, chrome))
         let entries = Catalog.entries(from: items, discovered: discovered(safari, chrome))

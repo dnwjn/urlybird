@@ -141,6 +141,29 @@ private func entry(_ url: String, at seconds: TimeInterval) -> HistoryEntry {
         #expect(PickerShortcuts.letter(from: "") == nil)
     }
 
+    @Test func recordedShortcut() {
+        // Base key from the event, modifiers in any order: stored in display order.
+        let ok = Hotkey.recorded(key: "P", modifiers: [.command, .control, .option])
+        #expect(ok.hotkey == Hotkey(key: "p", modifiers: [.control, .option, .command]))
+        #expect(ok.problem == nil)
+        #expect(ok.hotkey.display == "⌃⌥⌘P")
+        #expect(Hotkey.recorded(key: "p", modifiers: [.command]).problem != nil)
+        #expect(Hotkey.recorded(key: "§", modifiers: [.control, .option]).problem == "Use a letter a-z or a digit 0-9.")
+        #expect(Hotkey.default.display == "⌥⌘L")
+    }
+
+    @Test func claimingALetter() {
+        // Free letter: just set.
+        #expect(PickerShortcuts.claim("w", at: 1, in: [nil, nil]) == .init(keys: [nil, "w"], takenFrom: nil))
+        // Clash: the new target takes it, the other loses it.
+        #expect(PickerShortcuts.claim("w", at: 1, in: ["w", nil, "p"]) == .init(keys: [nil, "w", "p"], takenFrom: 0))
+        // Same target again, or removing: nothing taken.
+        #expect(PickerShortcuts.claim("w", at: 0, in: ["w", nil]) == .init(keys: ["w", nil], takenFrom: nil))
+        #expect(PickerShortcuts.claim(nil, at: 0, in: ["w", "p"]) == .init(keys: [nil, "p"], takenFrom: nil))
+        // Case is ignored.
+        #expect(PickerShortcuts.claim("W", at: 1, in: ["w", nil]) == .init(keys: [nil, "w"], takenFrom: 0))
+    }
+
     @Test func pickerInputModes() {
         let keys: [String?] = ["1", "2", "w"]
         #expect(PickerInput.action(for: .character("2"), modifiers: [], mode: .picker, shortcuts: keys) == .open(index: 1))

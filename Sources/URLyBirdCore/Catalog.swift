@@ -46,6 +46,11 @@ public enum Catalog {
         return items
     }
 
+    /// The name a target has when the user hasn't renamed it.
+    public static func defaultLabel(for target: Target, discovered: [DiscoveredTarget]) -> String {
+        discovered.first { $0.target.id == target.id }?.label ?? fallbackLabel(target)
+    }
+
     /// Shown for a target whose app isn't on this Mac.
     static func fallbackLabel(_ target: Target) -> String { target.app }
 

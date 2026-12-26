@@ -258,10 +258,3 @@ private struct Banner<Action: View>: View {
     }
 }
 
-extension Hotkey {
-    /// "⌥⌘L"
-    var display: String {
-        let order: [Modifier] = [.control, .option, .shift, .command]
-        return order.filter(modifiers.contains).map(GeneralTab.symbol).joined() + key.uppercased()
-    }
-}

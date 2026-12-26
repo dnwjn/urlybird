@@ -21,6 +21,33 @@ public enum PickerAction: Equatable, Sendable {
 }
 
 public enum PickerShortcuts {
+    public struct Claim: Equatable, Sendable {
+        public var keys: [String?]
+        /// The index that lost the letter, if another target had it.
+        public var takenFrom: Int?
+
+        public init(keys: [String?], takenFrom: Int?) {
+            self.keys = keys
+            self.takenFrom = takenFrom
+        }
+    }
+
+    /// Gives `letter` (or nil, to remove it) to the target at `index`. A target
+    /// that already had the letter loses it: the newest choice wins.
+    public static func claim(_ letter: String?, at index: Int, in keys: [String?]) -> Claim {
+        let letter = letter?.lowercased()
+        var keys = keys
+        var takenFrom: Int?
+        if let letter {
+            for i in keys.indices where i != index && keys[i]?.lowercased() == letter {
+                keys[i] = nil
+                takenFrom = takenFrom ?? i
+            }
+        }
+        keys[index] = letter
+        return Claim(keys: keys, takenFrom: takenFrom)
+    }
+
     /// The letter to use from what was typed in a target's shortcut field, or
     /// nil if it's not a-z. Digits are left to the automatic 1-9.
     public static func letter(from text: String) -> String? {

@@ -29,6 +29,18 @@ public struct RefineSettings: Codable, Equatable, Sendable {
 
 public enum Modifier: String, Codable, Hashable, Sendable, CaseIterable {
     case command, option, control, shift
+
+    /// The order macOS shows modifiers in: ⌃⌥⇧⌘.
+    public static let displayOrder: [Modifier] = [.control, .option, .shift, .command]
+
+    public var symbol: String {
+        switch self {
+        case .command: "⌘"
+        case .option: "⌥"
+        case .control: "⌃"
+        case .shift: "⇧"
+        }
+    }
 }
 
 /// A keyboard shortcut: one key (a–z, 0–9) plus modifiers.
@@ -45,6 +57,18 @@ public struct Hotkey: Codable, Equatable, Sendable {
 
     /// Keys a global shortcut can use: they have a fixed key code on every layout.
     public static let allowedKeys: Set<String> = Set("abcdefghijklmnopqrstuvwxyz0123456789".map(String.init))
+
+    /// "⌥⌘L"
+    public var display: String {
+        Modifier.displayOrder.filter(modifiers.contains).map(\.symbol).joined() + key.uppercased()
+    }
+
+    /// A shortcut typed into the recorder: `key` is the event's base character.
+    /// Comes with the reason it can't be used, if any.
+    public static func recorded(key: String, modifiers: Set<Modifier>) -> (hotkey: Hotkey, problem: String?) {
+        let hotkey = Hotkey(key: key.lowercased(), modifiers: Modifier.displayOrder.filter(modifiers.contains))
+        return (hotkey, hotkey.problem)
+    }
 
     /// Why this can't be the palette shortcut, or nil if it can.
     public var problem: String? {
