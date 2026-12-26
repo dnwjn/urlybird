@@ -7,12 +7,17 @@ struct TargetsTab: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("Drag to reorder. The first nine visible targets get the shortcuts 1–9; give a target a letter to pin it.")
+            Text("Drag to reorder. The first nine visible targets get the shortcuts 1–9; give a target a letter to pin it. Double-click a name to rename it.")
                 .font(.callout)
                 .foregroundStyle(.secondary)
             List {
                 ForEach($items) { $item in
-                    TargetRow(item: $item, icon: model.icon(forApp: item.target.app)) {
+                    TargetRow(
+                        item: $item,
+                        icon: model.icon(forApp: item.target.app),
+                        defaultName: model.defaultLabel(for: item.target),
+                        setKey: { setKey($0, for: item.id) }
+                    ) {
                         items.removeAll { $0.id == item.id }
                         model.saveTargets(items)
                     }
@@ -42,11 +47,22 @@ struct TargetsTab: View {
         .onAppear { items = model.catalog }
         .onChange(of: model.config.targets) { items = model.catalog }
     }
+
+    /// Gives the letter to this target; a target that had it loses it.
+    /// Returns a note naming that target.
+    private func setKey(_ letter: String?, for id: String) -> String? {
+        guard let index = items.firstIndex(where: { $0.id == id }) else { return nil }
+        let claim = PickerShortcuts.claim(letter, at: index, in: items.map(\.hotkey))
+        for i in items.indices { items[i].hotkey = claim.keys[i] }
+        return claim.takenFrom.map { "Taken from \(items[$0].label)" }
+    }
 }
 
 private struct TargetRow: View {
     @Binding var item: CatalogItem
     let icon: NSImage?
+    let defaultName: String
+    let setKey: (String?) -> String?
     let remove: () -> Void
 
     var body: some View {
@@ -59,25 +75,15 @@ private struct TargetRow: View {
             } else {
                 Image(systemName: "questionmark.app.dashed").frame(width: 20, height: 20)
             }
-            TextField("Label", text: $item.label)
-                .textFieldStyle(.plain)
+            InlineNameField(name: item.label, defaultName: defaultName) { item.label = $0 }
+            Spacer(minLength: 8)
             if !item.available {
                 Text("Not on this Mac").font(.caption).foregroundStyle(.secondary)
                 Button(role: .destructive, action: remove) { Image(systemName: "trash") }
                     .buttonStyle(.borderless)
                     .help("Remove from the list")
             }
-            TextField("key", text: Binding(
-                get: { item.hotkey ?? "" },
-                set: { text in
-                    if text.isEmpty { item.hotkey = nil; return }
-                    // Only a-z: digits are the automatic 1-9, so they'd be ignored in the picker.
-                    if let letter = PickerShortcuts.letter(from: text) { item.hotkey = letter }
-                }
-            ))
-            .frame(width: 36)
-            .multilineTextAlignment(.center)
-            .help("Optional letter shortcut in the picker (a-z; 1-9 are assigned automatically)")
+            KeyCapField(letter: item.hotkey, onChange: setKey)
         }
         .opacity(item.available ? 1 : 0.5)
     }
