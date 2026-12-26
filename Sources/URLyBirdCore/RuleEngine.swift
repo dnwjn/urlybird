@@ -5,10 +5,10 @@ extension URLMatcher {
         switch self {
         case .host(let value):
             guard let host = url.host?.lowercased() else { return false }
-            return host == value.lowercased()
+            return host == Self.hostValue(value)
         case .domain(let value):
             guard let host = url.host?.lowercased() else { return false }
-            let domain = value.lowercased()
+            let domain = Self.hostValue(value)
             return host == domain || host.hasSuffix("." + domain)
         case .prefix(let value):
             return Self.normalized(url.absoluteString).hasPrefix(Self.normalized(value))
@@ -17,6 +17,18 @@ extension URLMatcher {
             let s = url.absoluteString
             return regex.firstMatch(in: s, range: NSRange(s.startIndex..., in: s)) != nil
         }
+    }
+
+    /// The bare host in a Domain or Host value, so a pasted link still works:
+    /// `https://GitHub.com/x?y` → `github.com`. Also drops a leading `*.` and
+    /// a trailing dot.
+    public static func hostValue(_ value: String) -> String {
+        var s = value.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        let withScheme = s.contains("://") ? s : "https://" + s
+        if let host = URLComponents(string: withScheme)?.host, !host.isEmpty { s = host }
+        if s.hasPrefix("*.") { s.removeFirst(2) }
+        while s.hasSuffix(".") { s.removeLast() }
+        return s
     }
 
     /// Lowercases scheme and host only; path and query stay case-sensitive.

@@ -163,10 +163,10 @@ struct RuleEditor: View {
 
     static func matcher(kind: String, value: String) -> URLMatcher {
         switch kind {
-        case "host": .host(value)
+        case "host": .host(URLMatcher.hostValue(value)) // a pasted link becomes its host
         case "prefix": .prefix(value)
         case "regex": .regex(value)
-        default: .domain(value)
+        default: .domain(URLMatcher.hostValue(value))
         }
     }
 

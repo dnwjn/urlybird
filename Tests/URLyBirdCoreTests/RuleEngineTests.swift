@@ -32,6 +32,28 @@ private func t(_ h: Int, _ m: Int = 0) -> ClockTime { ClockTime(hour: h, minute:
         #expect(!URLMatcher.regex("(").matches(u("https://example.com/(")))
     }
 
+    @Test func hostValueStripsURLParts() {
+        let cases: [(String, String)] = [
+            ("github.com", "github.com"),
+            ("  GitHub.com ", "github.com"),
+            ("https://github.com/example?tab=repos#x", "github.com"),
+            ("http://github.com", "github.com"),
+            ("github.com/example", "github.com"),
+            ("https://user:pw@api.github.com:8443/x", "api.github.com"),
+            ("github.com.", "github.com"),
+            ("*.github.com", "github.com"),
+        ]
+        for (input, expected) in cases {
+            #expect(URLMatcher.hostValue(input) == expected, "\(input)")
+        }
+    }
+
+    @Test func handWrittenURLInDomainOrHostStillMatches() {
+        #expect(URLMatcher.domain("https://github.com/example").matches(u("https://api.github.com/x")))
+        #expect(URLMatcher.host("https://GitHub.com/").matches(u("https://github.com/x")))
+        #expect(!URLMatcher.host("https://github.com/").matches(u("https://api.github.com/x")))
+    }
+
     @Test func sourceAppCondition() {
         let rule = Rule(sourceApps: ["com.tinyspeck.slackmacgap"], target: "x")
         let url = u("https://example.com")
