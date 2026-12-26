@@ -56,13 +56,23 @@ final class AppModel {
 
     // MARK: Palette hotkey
 
+    /// The shortcut that worked before the recorder paused it; set while paused.
+    @ObservationIgnored private var pausedHotkey: Hotkey?
+    @ObservationIgnored private var hotkeyPaused = false
+
     /// Registers the palette hotkey, and again whenever the config changes it.
     private func registerHotkey() {
-        let hotkey = withObservationTracking {
+        _ = withObservationTracking {
             config.paletteHotkey
         } onChange: { [weak self] in
             Task { @MainActor in self?.registerHotkey() }
         }
+        applyHotkey()
+    }
+
+    private func applyHotkey() {
+        guard !hotkeyPaused else { return }
+        let hotkey = config.paletteHotkey
         guard hotkey != activeHotkey else {
             hotkeyError = nil
             return
@@ -78,6 +88,31 @@ final class AppModel {
             let kept = activeHotkey.map { " \($0.display) still works." } ?? ""
             hotkeyError = "Couldn't use \(hotkey.display) for the palette. \(reason)\(kept)"
             logger.error("hotkey: \(String(describing: error), privacy: .public)")
+        }
+    }
+
+    /// While the shortcut recorder listens, the palette hotkey is switched off,
+    /// so pressing the current one records it instead of opening the palette.
+    /// On resume the config's shortcut is registered; if that fails, the one
+    /// from before the pause comes back.
+    func pausePaletteHotkey(_ paused: Bool) {
+        guard paused != hotkeyPaused else { return }
+        hotkeyPaused = paused
+        if paused {
+            pausedHotkey = activeHotkey
+            hotkeys.unregister()
+            activeHotkey = nil
+            logger.notice("palette hotkey paused")
+            return
+        }
+        logger.notice("palette hotkey resumed")
+        let before = pausedHotkey
+        pausedHotkey = nil
+        applyHotkey()
+        if activeHotkey == nil, let before, before != config.paletteHotkey,
+           (try? hotkeys.register(before) { [weak self] in self?.picker.showPalette() }) != nil {
+            activeHotkey = before
+            hotkeyError = (hotkeyError ?? "") + " \(before.display) still works."
         }
     }
 
@@ -216,6 +251,11 @@ final class AppModel {
     }
 
     /// Persist the full target list (order, labels, visibility, shortcuts).
+    /// The name a target has when it isn't renamed.
+    func defaultLabel(for target: Target) -> String {
+        Catalog.defaultLabel(for: target, discovered: discovered)
+    }
+
     func saveTargets(_ items: [CatalogItem]) {
         try? configStore.update { $0.targets = Catalog.entries(from: items, discovered: discovered) }
     }

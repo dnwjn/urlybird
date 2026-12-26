@@ -204,14 +204,7 @@ final class PickerController {
         }
     }
 
-    static func modifiers(_ flags: NSEvent.ModifierFlags) -> Set<Modifier> {
-        var set = Set<Modifier>()
-        if flags.contains(.command) { set.insert(.command) }
-        if flags.contains(.option) { set.insert(.option) }
-        if flags.contains(.control) { set.insert(.control) }
-        if flags.contains(.shift) { set.insert(.shift) }
-        return set
-    }
+    static func modifiers(_ flags: NSEvent.ModifierFlags) -> Set<Modifier> { Modifier.set(from: flags) }
 
     func icon(for item: CatalogItem) -> NSImage? { app.icon(forApp: item.target.app) }
 
