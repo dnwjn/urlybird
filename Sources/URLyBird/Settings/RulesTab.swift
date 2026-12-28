@@ -7,27 +7,31 @@ struct RulesTab: View {
     @State private var rules: [Rule] = []
     @State private var editing: Rule?
     @State private var testText = ""
+    /// The last deleted rule, while its Undo bar shows.
+    @State private var lastDeleted: Deleted?
+    @State private var selection: Set<UUID> = []
+
+    private struct Deleted: Equatable {
+        let rule: Rule
+        let index: Int
+        let id = UUID()
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text("Rules are checked top to bottom; the first match opens the link without the picker. Hold ⌥ while clicking a link to always get the picker.")
                 .font(.callout)
                 .foregroundStyle(.secondary)
-            List {
+            List(selection: $selection) {
                 ForEach($rules) { $rule in
-                    HStack {
-                        Toggle("", isOn: $rule.enabled).labelsHidden()
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(rule.name ?? summary(rule)).lineLimit(1)
-                            Text("→ " + targetLabel(rule.target)).font(.caption).foregroundStyle(.secondary)
-                        }
-                        Spacer()
-                        Button("Edit") { editing = rule }.buttonStyle(.borderless)
-                        Button(role: .destructive) {
-                            rules.removeAll { $0.id == rule.id }
-                            model.saveRules(rules)
-                        } label: { Image(systemName: "trash") }
-                            .buttonStyle(.borderless)
+                    RuleRow(
+                        enabled: $rule.enabled,
+                        icon: model.icon(forApp: Target(id: rule.target)?.app),
+                        title: rule.name ?? summary(rule),
+                        subtitle: rule.name == nil ? nil : summary(rule),
+                        badges: RuleDescription.badges(rule) { model.appName(forBundleId: $0) }
+                    ) {
+                        delete(rule)
                     }
                 }
                 .onMove { from, to in
@@ -38,28 +42,46 @@ struct RulesTab: View {
                     Section("Suggestions") {
                         // Suggestions get a new UUID each time they're built, so key them by content.
                         ForEach(suggestions, id: \.suggestionKey) { rule in
-                            HStack {
-                                Text("\(rule.name ?? "") (\(rule.matcher?.value ?? ""))")
+                            HStack(spacing: 10) {
+                                RuleIcon(icon: model.icon(forApp: Target(id: rule.target)?.app))
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(rule.name ?? summary(rule)).lineLimit(1)
+                                    Text(summary(rule)).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                                }
                                 Spacer()
-                                Button("Add") {
+                                Button {
                                     rules.append(rule)
                                     model.saveRules(rules)
-                                }
+                                } label: { Label("Add", systemImage: "plus") }
+                                    .buttonStyle(.borderless)
                             }
                         }
                     }
                 }
             }
             .listStyle(.bordered(alternatesRowBackgrounds: true))
+            // The list's own double-click and context menu: a tap gesture on the
+            // rows would swallow the mouse-down that starts drag to reorder.
+            .contextMenu(forSelectionType: UUID.self) { ids in
+                if ids.count == 1, let rule = rules.first(where: { ids.contains($0.id) }) {
+                    Button("Edit...") { editing = rule }
+                    Button("Delete", role: .destructive) { delete(rule) }
+                }
+            } primaryAction: { ids in
+                if ids.count == 1, let rule = rules.first(where: { ids.contains($0.id) }) { editing = rule }
+            }
             .onChange(of: rules.map(\.enabled)) { old, new in
                 if old.count == new.count, old != new { model.saveRules(rules) }
             }
             HStack {
                 Button("Add Rule") {
-                    editing = Rule(matcher: .domain(""), target: model.catalog.first?.id ?? "")
+                    // A copied link is usually the one the rule is for.
+                    editing = Rule(matcher: .domain(model.clipboardURL()?.host ?? ""), target: model.catalog.first?.id ?? "")
                 }
                 Spacer()
+                if let lastDeleted { UndoBar(name: lastDeleted.rule.name ?? summary(lastDeleted.rule), undo: undoDelete) }
             }
+            .animation(.easeOut(duration: 0.2), value: lastDeleted)
             GroupBox("Test a link") {
                 VStack(alignment: .leading, spacing: 6) {
                     TextField("https://...", text: $testText)
@@ -93,11 +115,29 @@ struct RulesTab: View {
     }
 
     private func summary(_ rule: Rule) -> String {
-        var parts: [String] = []
-        if let m = rule.matcher { parts.append("\(m.kind) \(m.value)") }
-        if let apps = rule.sourceApps, !apps.isEmpty { parts.append("from " + apps.joined(separator: ", ")) }
-        if let t = rule.time { parts.append("\(t.from.string)–\(t.to.string)") }
-        return parts.isEmpty ? "Rule" : parts.joined(separator: " · ")
+        RuleDescription.summary(rule, targetLabel: targetLabel)
+    }
+
+    /// Removes at once; the Undo bar can put it back for a few seconds.
+    private func delete(_ rule: Rule) {
+        guard let index = rules.firstIndex(where: { $0.id == rule.id }) else { return }
+        rules.remove(at: index)
+        model.saveRules(rules)
+        let deleted = Deleted(rule: rule, index: index)
+        lastDeleted = deleted
+        Task { @MainActor in
+            try? await Task.sleep(for: .seconds(5))
+            if lastDeleted == deleted { lastDeleted = nil }
+        }
+    }
+
+    private func undoDelete() {
+        guard let deleted = lastDeleted else { return }
+        lastDeleted = nil
+        guard !rules.contains(where: { $0.id == deleted.rule.id }) else { return }
+        // The list may have changed meanwhile (e.g. config.json edited), so clamp.
+        rules.insert(deleted.rule, at: min(deleted.index, rules.count))
+        model.saveRules(rules)
     }
 
     private var testResult: (refined: String, outcome: String)? {
@@ -107,7 +147,7 @@ struct RulesTab: View {
         let rule = RuleEngine.firstMatch(in: rules, url: refined, sourceApp: nil, date: Date(), calendar: .current) { rule in
             catalog.contains { $0.id == rule.target && $0.available } // same fall-through as real links
         }
-        let outcome = rule.map { "Rule \"\($0.name ?? summary($0))\" → \(targetLabel($0.target))" } ?? "No rule matches → picker"
+        let outcome = rule.map { r in r.name.map { "Rule \"\($0)\" → \(targetLabel(r.target))" } ?? "Rule \(summary(r))" } ?? "No rule matches → picker"
         return (refined.absoluteString, outcome + " (rules that need a source app are skipped here)")
     }
 }
@@ -115,4 +155,84 @@ struct RulesTab: View {
 private extension Rule {
     /// Stable identity for a suggested rule: what it matches and where it goes.
     var suggestionKey: String { "\(target) \(matcher?.kind ?? "") \(matcher?.value ?? "")" }
+}
+
+/// One rule: its target's icon, a readable line and badges for extra conditions.
+/// Double-click and the context menu come from the list (`primaryAction`).
+private struct RuleRow: View {
+    @Binding var enabled: Bool
+    let icon: NSImage?
+    let title: String
+    let subtitle: String?
+    let badges: [String]
+    let delete: () -> Void
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Toggle("", isOn: $enabled).labelsHidden().help("Use this rule")
+            RuleIcon(icon: icon)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(title).lineLimit(1).truncationMode(.middle)
+                if subtitle != nil || !badges.isEmpty {
+                    HStack(spacing: 4) {
+                        if let subtitle { Text(subtitle).font(.caption).foregroundStyle(.secondary).lineLimit(1) }
+                        ForEach(badges, id: \.self) { Badge(text: $0) }
+                    }
+                }
+            }
+            Spacer()
+            Button(role: .destructive, action: delete) { Image(systemName: "trash") }
+                .buttonStyle(.borderless)
+                .help("Delete (you can undo)")
+        }
+        .opacity(enabled ? 1 : 0.55)
+        .help("Double-click to edit")
+    }
+}
+
+private struct RuleIcon: View {
+    let icon: NSImage?
+
+    var body: some View {
+        if let icon {
+            Image(nsImage: icon).resizable().frame(width: 20, height: 20)
+        } else {
+            Image(systemName: "questionmark.app.dashed").frame(width: 20, height: 20).foregroundStyle(.secondary)
+        }
+    }
+}
+
+private struct Badge: View {
+    let text: String
+
+    var body: some View {
+        Text(text)
+            .font(.caption)
+            .foregroundStyle(.secondary)
+            .padding(.horizontal, 6)
+            .padding(.vertical, 1)
+            .background(Capsule().fill(Color.primary.opacity(0.07)))
+            .lineLimit(1)
+    }
+}
+
+/// "Deleted "GitHub" · Undo", with ⌘Z while it shows.
+private struct UndoBar: View {
+    let name: String
+    let undo: () -> Void
+
+    var body: some View {
+        HStack(spacing: 6) {
+            Text("Deleted \u{201C}\(name)\u{201D}").lineLimit(1).truncationMode(.middle)
+            Text("·").foregroundStyle(.secondary)
+            Button("Undo", action: undo)
+                .buttonStyle(.borderless)
+                .keyboardShortcut("z", modifiers: .command)
+        }
+        .font(.callout)
+        .padding(.horizontal, 10)
+        .padding(.vertical, 4)
+        .fieldWell(active: false)
+        .transition(.opacity.combined(with: .move(edge: .trailing)))
+    }
 }
