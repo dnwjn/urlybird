@@ -2,140 +2,209 @@ import AppKit
 import SwiftUI
 import URLyBirdCore
 
+/// Edits one rule as a sentence: "Links on [site] open in [target]", with a
+/// live check of what the link part matches. Source app and time sit under
+/// "More conditions", open only when the rule uses them.
 struct RuleEditor: View {
     let model: AppModel
     let onSave: (Rule) -> Void
     @Environment(\.dismiss) private var dismiss
 
-    @State private var rule: Rule
-    @State private var matchURL: Bool
-    @State private var matcherKind: String
-    @State private var matcherValue: String
-    @State private var useTime: Bool
-    @State private var days: Set<Int>
-    @State private var from: Date
-    @State private var to: Date
-    @State private var sourceApps: [String]
+    @State private var draft: RuleDraft
+    @State private var moreConditions: Bool
+    @State private var tryText: String
 
     init(model: AppModel, rule: Rule, onSave: @escaping (Rule) -> Void) {
         self.model = model
         self.onSave = onSave
-        _rule = State(initialValue: rule)
-        _matchURL = State(initialValue: rule.matcher != nil)
-        _matcherKind = State(initialValue: rule.matcher?.kind ?? "domain")
-        _matcherValue = State(initialValue: rule.matcher?.value ?? "")
-        _useTime = State(initialValue: rule.time != nil)
-        _days = State(initialValue: rule.time?.days ?? [1, 2, 3, 4, 5])
-        _from = State(initialValue: Self.date(rule.time?.from ?? ClockTime(hour: 9, minute: 0)))
-        _to = State(initialValue: Self.date(rule.time?.to ?? ClockTime(hour: 17, minute: 0)))
-        _sourceApps = State(initialValue: rule.sourceApps ?? [])
+        let draft = RuleDraft(rule: rule)
+        _draft = State(initialValue: draft)
+        _moreConditions = State(initialValue: draft.hasMoreConditions)
+        _tryText = State(initialValue: model.clipboardURL()?.absoluteString ?? "")
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             Form {
-                TextField("Name", text: Binding(get: { rule.name ?? "" }, set: { rule.name = $0.isEmpty ? nil : $0 }))
-
-                Section("Link") {
-                    Toggle("Match the link", isOn: $matchURL)
-                    if matchURL {
-                        Picker("Kind", selection: $matcherKind) {
-                            Text("Domain (and subdomains)").tag("domain")
-                            Text("Host (exact)").tag("host")
-                            Text("Starts with").tag("prefix")
-                            Text("Regular expression").tag("regex")
-                        }
-                        TextField(placeholder, text: $matcherValue)
-                    }
-                }
-
-                Section("From app") {
-                    ForEach(sourceApps, id: \.self) { id in
-                        HStack {
-                            if let icon = model.icon(forApp: id) { Image(nsImage: icon).resizable().frame(width: 16, height: 16) }
-                            Text(appName(id))
-                            Spacer()
-                            Button { sourceApps.removeAll { $0 == id } } label: { Image(systemName: "minus.circle") }
-                                .buttonStyle(.borderless)
-                        }
-                    }
-                    Menu("Add App") {
-                        ForEach(runningApps, id: \.self) { id in
-                            Button(appName(id)) { if !sourceApps.contains(id) { sourceApps.append(id) } }
-                        }
-                        Divider()
-                        Button("Choose...") { chooseApp() }
-                    }
-                }
-
-                Section("Time") {
-                    Toggle("Only at certain times", isOn: $useTime)
-                    if useTime {
-                        HStack(spacing: 4) {
-                            ForEach(1...7, id: \.self) { day in
-                                let on = days.contains(day)
-                                Button(Self.dayNames[day - 1]) { if on { days.remove(day) } else { days.insert(day) } }
-                                    .buttonStyle(.bordered)
-                                    .tint(on ? .accentColor : .secondary)
-                            }
-                        }
-                        DatePicker("From", selection: $from, displayedComponents: .hourAndMinute)
-                        DatePicker("To", selection: $to, displayedComponents: .hourAndMinute)
-                    }
-                }
-
-                Section("Open in") {
-                    Picker("Target", selection: $rule.target) {
-                        ForEach(model.catalog) { item in Text(item.label).tag(item.id) }
-                        if !model.catalog.contains(where: { $0.id == rule.target }) {
-                            Text("\(rule.target) (missing)").tag(rule.target)
-                        }
-                    }
+                linkSection
+                conditionsSection
+                Section {
+                    TextField("Name", text: $draft.name, prompt: Text(summary))
+                } footer: {
+                    Text("Optional. Without one, the Rules list shows the rule itself.")
+                        .font(.caption).foregroundStyle(.secondary)
                 }
             }
             .formStyle(.grouped)
 
             HStack {
-                if let problem { Text(problem).font(.caption).foregroundStyle(.red) }
                 Spacer()
                 Button("Cancel", role: .cancel) { dismiss() }
+                    .keyboardShortcut(.cancelAction)
                 Button("Save") {
-                    onSave(built)
+                    onSave(draft.rule)
                     dismiss()
                 }
                 .keyboardShortcut(.defaultAction)
-                .disabled(problem != nil)
+                .disabled(!draft.problems.isEmpty)
             }
             .padding(16)
         }
-        .frame(width: 480, height: 580)
+        .frame(width: 500, height: 600)
+    }
+
+    // MARK: Link and target
+
+    private var linkSection: some View {
+        Section {
+            if draft.kind != .any {
+                TextField("Links on", text: $draft.value, prompt: Text(placeholder))
+                    .font(.body.monospaced())
+            }
+            Picker(draft.kind == .any ? "Links" : "Match", selection: $draft.kind) {
+                Text("Any link").tag(RuleDraft.Kind.any)
+                Divider()
+                Text("Domain and subdomains").tag(RuleDraft.Kind.domain)
+                Text("Exact host").tag(RuleDraft.Kind.host)
+                Text("Starts with").tag(RuleDraft.Kind.prefix)
+                Text("Regular expression").tag(RuleDraft.Kind.regex)
+            }
+            if draft.kind != .any { linkCheck }
+            problem(.conditions)
+
+            Picker("open in", selection: $draft.target) {
+                ForEach(model.catalog) { item in
+                    Label {
+                        Text(item.available ? item.label : "\(item.label) (not on this Mac)")
+                    } icon: {
+                        if let icon = model.menuIcon(forApp: item.target.app) { Image(nsImage: icon) }
+                    }
+                    .tag(item.id)
+                }
+                if !draft.target.isEmpty, !model.catalog.contains(where: { $0.id == draft.target }) {
+                    Text("\(draft.target) (not on this Mac)").tag(draft.target)
+                }
+            }
+            problem(.target)
+        }
+    }
+
+    /// What the link part matches, right under it.
+    @ViewBuilder private var linkCheck: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            if let saved = draft.savedValue {
+                Text("Saved as \(saved)").font(.caption).foregroundStyle(.secondary)
+            }
+            if let message = draft.problems[.link] {
+                Text(message).font(.caption).foregroundStyle(ControlStyle.error)
+            } else if draft.kind == .domain || draft.kind == .host {
+                HStack(spacing: 6) {
+                    ForEach(RuleDescription.examples(draft.matcher), id: \.host) { example in
+                        ExampleChip(host: example.host, matches: example.matches)
+                    }
+                }
+            } else {
+                HStack(spacing: 8) {
+                    TextField("Try a link", text: $tryText, prompt: Text("Try a link"))
+                        .textFieldStyle(.plain)
+                        .font(.callout.monospaced())
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 3)
+                        .fieldWell(active: false)
+                    tryResult
+                }
+            }
+        }
+    }
+
+    @ViewBuilder private var tryResult: some View {
+        if let url = URLInput.typed(tryText), let matcher = draft.matcher {
+            // Rules see the cleaned link, so check that one too.
+            let matches = matcher.matches(Refiner(settings: model.config.refine).refine(url))
+            Label(matches ? "matches" : "doesn't match", systemImage: matches ? "checkmark.circle.fill" : "xmark.circle")
+                .font(.caption)
+                .foregroundStyle(matches ? Color.green : Color.secondary)
+                .fixedSize()
+        }
+    }
+
+    // MARK: More conditions
+
+    private var conditionsSection: some View {
+        Section {
+            DisclosureGroup(isExpanded: $moreConditions) {
+                LabeledContent("From app") {
+                    FlowLayout(spacing: 5) {
+                        ForEach(draft.sourceApps, id: \.self) { id in
+                            Pill(value: model.appName(forBundleId: id), icon: model.icon(forApp: id)) {
+                                draft.sourceApps.removeAll { $0 == id }
+                            }
+                        }
+                        Menu("Add app") {
+                            ForEach(runningApps, id: \.self) { id in
+                                Button(model.appName(forBundleId: id)) { add(id) }
+                            }
+                            Divider()
+                            Button("Choose...") { chooseApp() }
+                        }
+                        .menuStyle(.borderlessButton)
+                        .fixedSize()
+                    }
+                    .frame(maxWidth: 300, alignment: .trailing)
+                }
+
+                Toggle("Only at certain times", isOn: $draft.useTime)
+                if draft.useTime {
+                    DayPicker(days: $draft.days)
+                    problem(.days)
+                    HStack {
+                        DatePicker("From", selection: time(\.from), displayedComponents: .hourAndMinute)
+                        Text("–").foregroundStyle(.secondary)
+                        DatePicker("to", selection: time(\.to), displayedComponents: .hourAndMinute)
+                            .labelsHidden()
+                    }
+                    if let hint = RuleDescription.timeHint(TimeCondition(days: draft.days, from: draft.from, to: draft.to)) {
+                        Text(hint).font(.caption).foregroundStyle(.secondary)
+                    }
+                }
+            } label: {
+                HStack(spacing: 6) {
+                    Text("More conditions")
+                    let conditions = RuleDescription.conditions(draft.rule) { model.appName(forBundleId: $0) }
+                    if !conditions.isEmpty {
+                        Text("· " + conditions).foregroundStyle(.secondary).lineLimit(1)
+                    }
+                }
+            }
+        }
+    }
+
+    // MARK: Helpers
+
+    @ViewBuilder private func problem(_ field: RuleDraft.Field) -> some View {
+        if let message = draft.problems[field] {
+            Text(message).font(.caption).foregroundStyle(ControlStyle.error)
+        }
+    }
+
+    private var summary: String {
+        RuleDescription.summary(draft.rule) { id in model.catalog.first { $0.id == id }?.label ?? id }
     }
 
     private var placeholder: String {
-        switch matcherKind {
-        case "prefix": "https://github.com/example"
-        case "regex": "^https://.*\\.atlassian\\.net/"
+        switch draft.kind {
+        case .prefix: "https://github.com/example"
+        case .regex: "^https://.*\\.atlassian\\.net/"
         default: "github.com"
         }
     }
 
-    private var built: Rule {
-        var r = rule
-        let value = matcherValue.trimmingCharacters(in: .whitespaces)
-        r.matcher = matchURL ? Self.matcher(kind: matcherKind, value: value) : nil
-        r.sourceApps = sourceApps.isEmpty ? nil : sourceApps
-        r.time = useTime ? TimeCondition(days: days, from: Self.clock(from), to: Self.clock(to)) : nil
-        return r
+    private func time(_ keyPath: WritableKeyPath<RuleDraft, ClockTime>) -> Binding<Date> {
+        Binding(get: { Self.date(draft[keyPath: keyPath]) }, set: { draft[keyPath: keyPath] = Self.clock($0) })
     }
 
-    private var problem: String? {
-        let r = built
-        if r.matcher == nil && r.sourceApps == nil && r.time == nil { return "Add at least one condition." }
-        if let m = r.matcher, m.value.isEmpty { return "Enter what the link should match." }
-        if case .regex(let p) = r.matcher, (try? NSRegularExpression(pattern: p)) == nil { return "That regular expression isn't valid." }
-        if useTime && days.isEmpty { return "Pick at least one day." }
-        if r.target.isEmpty { return "Pick a target." }
-        return nil
+    private func add(_ id: String) {
+        if !draft.sourceApps.contains(id) { draft.sourceApps.append(id) }
     }
 
     private var runningApps: [String] {
@@ -143,12 +212,7 @@ struct RuleEditor: View {
             .filter { $0.activationPolicy == .regular }
             .compactMap(\.bundleIdentifier)
             .filter { $0 != Bundle.main.bundleIdentifier }
-            .sorted { appName($0).localizedCaseInsensitiveCompare(appName($1)) == .orderedAscending }
-    }
-
-    private func appName(_ id: String) -> String {
-        guard let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: id) else { return id }
-        return FileManager.default.displayName(atPath: url.path).replacingOccurrences(of: ".app", with: "")
+            .sorted { model.appName(forBundleId: $0).localizedCaseInsensitiveCompare(model.appName(forBundleId: $1)) == .orderedAscending }
     }
 
     private func chooseApp() {
@@ -156,18 +220,7 @@ struct RuleEditor: View {
         panel.allowedContentTypes = [.application]
         panel.directoryURL = URL(fileURLWithPath: "/Applications")
         guard panel.runModal() == .OK, let url = panel.url, let id = Bundle(url: url)?.bundleIdentifier else { return }
-        if !sourceApps.contains(id) { sourceApps.append(id) }
-    }
-
-    static let dayNames = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
-
-    static func matcher(kind: String, value: String) -> URLMatcher {
-        switch kind {
-        case "host": .host(URLMatcher.hostValue(value)) // a pasted link becomes its host
-        case "prefix": .prefix(value)
-        case "regex": .regex(value)
-        default: .domain(URLMatcher.hostValue(value))
-        }
+        add(id)
     }
 
     static func date(_ t: ClockTime) -> Date {
@@ -177,5 +230,26 @@ struct RuleEditor: View {
     static func clock(_ d: Date) -> ClockTime {
         let c = Calendar.current.dateComponents([.hour, .minute], from: d)
         return ClockTime(hour: c.hour ?? 0, minute: c.minute ?? 0)
+    }
+}
+
+/// One example host with whether the rule takes it.
+private struct ExampleChip: View {
+    let host: String
+    let matches: Bool
+
+    var body: some View {
+        HStack(spacing: 3) {
+            Text(host).font(.caption.monospaced())
+            Image(systemName: matches ? "checkmark" : "xmark")
+                .font(.system(size: 9, weight: .bold))
+                .foregroundStyle(matches ? Color.green : Color.secondary)
+        }
+        .padding(.horizontal, 7)
+        .padding(.vertical, 2)
+        .foregroundStyle(matches ? .primary : .secondary)
+        .background(Capsule().fill(Color.primary.opacity(matches ? 0.08 : 0.04)))
+        .overlay(Capsule().strokeBorder(ControlStyle.edge))
+        .accessibilityLabel("\(host) \(matches ? "matches" : "doesn't match")")
     }
 }

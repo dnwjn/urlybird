@@ -274,4 +274,17 @@ final class AppModel {
         iconCache[bundleId] = image
         return image
     }
+
+    /// An app icon at a fixed size, for menus (which ignore SwiftUI frames).
+    func menuIcon(forApp bundleId: String?, size: CGFloat = 16) -> NSImage? {
+        guard let icon = icon(forApp: bundleId)?.copy() as? NSImage else { return nil }
+        icon.size = NSSize(width: size, height: size)
+        return icon
+    }
+
+    /// The app's name as Finder shows it, or the bundle id if it isn't on this Mac.
+    func appName(forBundleId id: String) -> String {
+        guard let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: id) else { return id }
+        return FileManager.default.displayName(atPath: url.path).replacingOccurrences(of: ".app", with: "")
+    }
 }

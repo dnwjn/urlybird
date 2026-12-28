@@ -83,30 +83,6 @@ struct PillListField: View {
     }
 }
 
-private struct Pill: View {
-    let value: String
-    let selected: Bool
-    let flashing: Bool
-    let remove: () -> Void
-
-    var body: some View {
-        HStack(spacing: 3) {
-            Text(value).lineLimit(1)
-            Button(action: remove) { Image(systemName: "xmark").font(.system(size: 8, weight: .bold)) }
-                .buttonStyle(.borderless)
-                .foregroundStyle(selected ? .white : .secondary)
-                .help("Remove \(value)")
-        }
-        .font(.callout)
-        .foregroundStyle(selected ? .white : .primary)
-        .padding(.leading, 8)
-        .padding(.trailing, 5)
-        .padding(.vertical, 2)
-        .background(Capsule().fill(selected ? Color.accentColor : flashing ? ControlStyle.note.opacity(0.35) : Color.primary.opacity(0.08)))
-        .overlay(Capsule().strokeBorder(ControlStyle.edge))
-    }
-}
-
 /// Lays children out in rows, wrapping when a row is full.
 struct FlowLayout: Layout {
     var spacing: CGFloat = 6
