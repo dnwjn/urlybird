@@ -13,6 +13,9 @@ struct RuleEditor: View {
     @State private var draft: RuleDraft
     @State private var moreConditions: Bool
     @State private var tryText: String
+    /// A new rule starts with an empty link: hold back "Enter what the link
+    /// should match." until it was typed in (Save stays disabled meanwhile).
+    @State private var linkTouched: Bool
 
     init(model: AppModel, rule: Rule, onSave: @escaping (Rule) -> Void) {
         self.model = model
@@ -20,7 +23,8 @@ struct RuleEditor: View {
         let draft = RuleDraft(rule: rule)
         _draft = State(initialValue: draft)
         _moreConditions = State(initialValue: draft.hasMoreConditions)
-        _tryText = State(initialValue: model.clipboardURL()?.absoluteString ?? "")
+        _tryText = State(initialValue: model.clipboardLink()?.absoluteString ?? "")
+        _linkTouched = State(initialValue: !draft.value.isEmpty)
     }
 
     var body: some View {
@@ -60,6 +64,7 @@ struct RuleEditor: View {
             if draft.kind != .any {
                 TextField("Links on", text: $draft.value, prompt: Text(placeholder))
                     .font(.body.monospaced())
+                    .onChange(of: draft.value) { linkTouched = true }
             }
             Picker(draft.kind == .any ? "Links" : "Match", selection: $draft.kind) {
                 Text("Any link").tag(RuleDraft.Kind.any)
@@ -82,7 +87,8 @@ struct RuleEditor: View {
                     .tag(item.id)
                 }
                 if !draft.target.isEmpty, !model.catalog.contains(where: { $0.id == draft.target }) {
-                    Text("\(draft.target) (not on this Mac)").tag(draft.target)
+                    // Kept so the rule shows where it points; dimmed, as it can't be picked again.
+                    Text(model.targetLabel(draft.target)).tag(draft.target).disabled(true)
                 }
             }
             problem(.target)
@@ -95,7 +101,7 @@ struct RuleEditor: View {
             if let saved = draft.savedValue {
                 Text("Saved as \(saved)").font(.caption).foregroundStyle(.secondary)
             }
-            if let message = draft.problems[.link] {
+            if let message = linkProblem {
                 Text(message).font(.caption).foregroundStyle(ControlStyle.error)
             } else if draft.kind == .domain || draft.kind == .host {
                 HStack(spacing: 6) {
@@ -181,6 +187,10 @@ struct RuleEditor: View {
 
     // MARK: Helpers
 
+    private var linkProblem: String? {
+        draft.value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && !linkTouched ? nil : draft.problems[.link]
+    }
+
     @ViewBuilder private func problem(_ field: RuleDraft.Field) -> some View {
         if let message = draft.problems[field] {
             Text(message).font(.caption).foregroundStyle(ControlStyle.error)
@@ -188,7 +198,7 @@ struct RuleEditor: View {
     }
 
     private var summary: String {
-        RuleDescription.summary(draft.rule) { id in model.catalog.first { $0.id == id }?.label ?? id }
+        RuleDescription.summary(draft.rule, targetLabel: model.targetLabel)
     }
 
     private var placeholder: String {

@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 import URLyBirdBrowsers
 import URLyBirdCore
@@ -7,8 +8,9 @@ struct RulesTab: View {
     @State private var rules: [Rule] = []
     @State private var editing: Rule?
     @State private var testText = ""
-    /// The last deleted rule, while its Undo bar shows.
-    @State private var lastDeleted: Deleted?
+    /// Deleted rules, newest last, while the Undo bar shows: each Undo puts
+    /// back one, in reverse order.
+    @State private var deleted: [Deleted] = []
     @State private var selection: Set<UUID> = []
 
     private struct Deleted: Equatable {
@@ -76,12 +78,14 @@ struct RulesTab: View {
             HStack {
                 Button("Add Rule") {
                     // A copied link is usually the one the rule is for.
-                    editing = Rule(matcher: .domain(model.clipboardURL()?.host ?? ""), target: model.catalog.first?.id ?? "")
+                    editing = Rule(matcher: .domain(model.clipboardLink()?.host ?? ""), target: model.catalog.first?.id ?? "")
                 }
                 Spacer()
-                if let lastDeleted { UndoBar(name: lastDeleted.rule.name ?? summary(lastDeleted.rule), undo: undoDelete) }
+                if let last = deleted.last {
+                    UndoBar(name: last.rule.name ?? summary(last.rule), more: deleted.count - 1, undo: undoKey)
+                }
             }
-            .animation(.easeOut(duration: 0.2), value: lastDeleted)
+            .animation(.easeOut(duration: 0.2), value: deleted)
             GroupBox("Test a link") {
                 VStack(alignment: .leading, spacing: 6) {
                     TextField("https://...", text: $testText)
@@ -110,9 +114,7 @@ struct RulesTab: View {
         }
     }
 
-    private func targetLabel(_ id: String) -> String {
-        model.catalog.first { $0.id == id }?.label ?? "\(id) (missing)"
-    }
+    private func targetLabel(_ id: String) -> String { model.targetLabel(id) }
 
     private func summary(_ rule: Rule) -> String {
         RuleDescription.summary(rule, targetLabel: targetLabel)
@@ -123,20 +125,36 @@ struct RulesTab: View {
         guard let index = rules.firstIndex(where: { $0.id == rule.id }) else { return }
         rules.remove(at: index)
         model.saveRules(rules)
-        let deleted = Deleted(rule: rule, index: index)
-        lastDeleted = deleted
+        deleted.append(Deleted(rule: rule, index: index))
+        hideUndoLater()
+    }
+
+    /// The bar goes 5 s after the last delete or undo.
+    private func hideUndoLater() {
+        let snapshot = deleted
         Task { @MainActor in
             try? await Task.sleep(for: .seconds(5))
-            if lastDeleted == deleted { lastDeleted = nil }
+            if deleted == snapshot { deleted = [] }
         }
     }
 
+    /// Undo button and ⌘Z. While typing in a field, ⌘Z belongs to the field.
+    private func undoKey() {
+        if NSApp.currentEvent?.type == .keyDown,
+           let editor = NSApp.keyWindow?.firstResponder as? NSTextView,
+           let undo = editor.undoManager, undo.canUndo {
+            undo.undo()
+            return
+        }
+        undoDelete()
+    }
+
     private func undoDelete() {
-        guard let deleted = lastDeleted else { return }
-        lastDeleted = nil
-        guard !rules.contains(where: { $0.id == deleted.rule.id }) else { return }
+        guard let last = deleted.popLast() else { return }
+        if !deleted.isEmpty { hideUndoLater() }
+        guard !rules.contains(where: { $0.id == last.rule.id }) else { return }
         // The list may have changed meanwhile (e.g. config.json edited), so clamp.
-        rules.insert(deleted.rule, at: min(deleted.index, rules.count))
+        rules.insert(last.rule, at: min(last.index, rules.count))
         model.saveRules(rules)
     }
 
@@ -216,14 +234,17 @@ private struct Badge: View {
     }
 }
 
-/// "Deleted "GitHub" · Undo", with ⌘Z while it shows.
+/// "Deleted "GitHub" · Undo", with ⌘Z while it shows; "and 2 more" when
+/// several deletes can still be undone.
 private struct UndoBar: View {
     let name: String
+    let more: Int
     let undo: () -> Void
 
     var body: some View {
         HStack(spacing: 6) {
             Text("Deleted \u{201C}\(name)\u{201D}").lineLimit(1).truncationMode(.middle)
+            if more > 0 { Text("and \(more) more").foregroundStyle(.secondary).fixedSize() }
             Text("·").foregroundStyle(.secondary)
             Button("Undo", action: undo)
                 .buttonStyle(.borderless)

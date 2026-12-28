@@ -67,4 +67,28 @@ import Testing
         d.target = ""
         #expect(d.problems[.target] == "Pick a target.")
     }
+
+    /// Saving without touching the link keeps it exactly as written in config.json.
+    @Test func unchangedLinkKeepsItsSpelling() {
+        let domain = Rule(matcher: .domain("GitHub.com"), target: "a.b")
+        var d = RuleDraft(rule: domain)
+        #expect(d.rule == domain)
+        #expect(d.savedValue == nil)
+        d.kind = .host
+        d.kind = .domain
+        #expect(d.rule == domain)
+        d.value = "GitHub.com/x"
+        #expect(d.matcher == .domain("github.com"))
+
+        let prefix = Rule(matcher: .prefix(" https://x.com/a "), target: "a.b")
+        #expect(RuleDraft(rule: prefix).rule == prefix)
+    }
+
+    @Test func blankNameIsNoName() {
+        var d = draft(.domain, "github.com")
+        d.name = "   "
+        #expect(d.rule.name == nil)
+        d.name = "Work"
+        #expect(d.rule.name == "Work")
+    }
 }

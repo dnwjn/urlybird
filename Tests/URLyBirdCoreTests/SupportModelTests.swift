@@ -113,6 +113,15 @@ private func entry(_ url: String, at seconds: TimeInterval) -> HistoryEntry {
         #expect(URLInput.typed("ftp://x.y") == nil)
     }
 
+    /// Only a full web link on the clipboard counts, not any dotted word.
+    @Test func webLinkInput() {
+        #expect(URLInput.webLink(" https://github.com/x ") == u("https://github.com/x"))
+        #expect(URLInput.webLink("HTTP://x.y") == u("HTTP://x.y"))
+        #expect(URLInput.webLink("config.json") == nil)
+        #expect(URLInput.webLink("github.com") == nil)
+        #expect(URLInput.webLink("ftp://x.y") == nil)
+    }
+
     @Test func incomingInput() {
         let spaced = URLInput.incoming("https://example.com/a b")
         #expect(spaced?.absoluteString == "https://example.com/a%20b")

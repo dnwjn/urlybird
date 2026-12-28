@@ -20,6 +20,14 @@ public enum URLInput {
         return url
     }
 
+    /// A full web link (with `http://` or `https://`), as on the clipboard.
+    /// Unlike `typed`, a bare word like `config.json` isn't taken for a host.
+    public static func webLink(_ text: String) -> URL? {
+        let s = text.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        guard s.hasPrefix("http://") || s.hasPrefix("https://") else { return nil }
+        return typed(text)
+    }
+
     /// A URL string handed over by another app.
     public static func incoming(_ string: String) -> URL? {
         guard let url = parse(string.trimmingCharacters(in: .whitespacesAndNewlines)), url.scheme != nil else { return nil }

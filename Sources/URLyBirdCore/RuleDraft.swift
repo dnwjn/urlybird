@@ -20,6 +20,8 @@ public struct RuleDraft: Equatable, Sendable {
     public var from: ClockTime
     public var to: ClockTime
     public var target: String
+    /// The link part as loaded, so an untouched link saves exactly as written.
+    private let original: (kind: Kind, value: String, matcher: URLMatcher?)
 
     public init(rule: Rule) {
         id = rule.id
@@ -33,7 +35,18 @@ public struct RuleDraft: Equatable, Sendable {
         from = rule.time?.from ?? ClockTime(hour: 9, minute: 0)
         to = rule.time?.to ?? ClockTime(hour: 17, minute: 0)
         target = rule.target
+        original = (kind, value, rule.matcher)
     }
+
+    public static func == (a: RuleDraft, b: RuleDraft) -> Bool {
+        a.id == b.id && a.name == b.name && a.enabled == b.enabled && a.kind == b.kind && a.value == b.value
+            && a.sourceApps == b.sourceApps && a.useTime == b.useTime && a.days == b.days && a.from == b.from
+            && a.to == b.to && a.target == b.target && a.original.kind == b.original.kind
+            && a.original.value == b.original.value && a.original.matcher == b.original.matcher
+    }
+
+    /// Kind and value are as loaded (switching away and back counts as untouched).
+    private var linkUnchanged: Bool { kind == original.kind && value == original.value }
 
     /// Source app or time is set, so "More conditions" starts open.
     public var hasMoreConditions: Bool { !sourceApps.isEmpty || useTime }
@@ -43,13 +56,14 @@ public struct RuleDraft: Equatable, Sendable {
     /// What a domain or host value is saved as, when that differs from what
     /// was typed (a pasted link becomes its host).
     public var savedValue: String? {
-        guard kind == .domain || kind == .host, !trimmed.isEmpty else { return nil }
+        guard kind == .domain || kind == .host, !trimmed.isEmpty, !linkUnchanged else { return nil }
         let host = URLMatcher.hostValue(trimmed)
         return host == trimmed ? nil : host
     }
 
     public var matcher: URLMatcher? {
-        switch kind {
+        if linkUnchanged { return original.matcher }
+        return switch kind {
         case .any: nil
         case .domain: .domain(URLMatcher.hostValue(trimmed))
         case .host: .host(URLMatcher.hostValue(trimmed))
@@ -61,7 +75,7 @@ public struct RuleDraft: Equatable, Sendable {
     public var rule: Rule {
         Rule(
             id: id,
-            name: name.isEmpty ? nil : name,
+            name: name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : name,
             enabled: enabled,
             sourceApps: sourceApps.isEmpty ? nil : sourceApps,
             matcher: matcher,

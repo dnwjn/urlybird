@@ -22,6 +22,7 @@ final class AppModel {
     /// A link or file came in (used to decide whether launch shows the window).
     @ObservationIgnored private(set) var receivedLink = false
     @ObservationIgnored private var iconCache: [String: NSImage] = [:]
+    @ObservationIgnored private var nameCache: [String: String] = [:]
     @ObservationIgnored private(set) lazy var picker = PickerController(model: self)
     @ObservationIgnored private(set) lazy var windows = WindowManager(model: self)
     @ObservationIgnored private(set) lazy var statusItem = StatusItemController(model: self)
@@ -126,6 +127,12 @@ final class AppModel {
     /// The link on the clipboard, if it holds one.
     func clipboardURL() -> URL? {
         NSPasteboard.general.string(forType: .string).flatMap(URLInput.typed)
+    }
+
+    /// A full web link on the clipboard, for prefilling fields: unlike
+    /// `clipboardURL`, a dotted word like `config.json` doesn't count.
+    func clipboardLink() -> URL? {
+        NSPasteboard.general.string(forType: .string).flatMap(URLInput.webLink)
     }
 
     /// Quick action: show the picker for the link on the clipboard.
@@ -283,8 +290,21 @@ final class AppModel {
     }
 
     /// The app's name as Finder shows it, or the bundle id if it isn't on this Mac.
+    /// Cached like icons: views ask on every keystroke.
     func appName(forBundleId id: String) -> String {
+        if let cached = nameCache[id] { return cached }
         guard let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: id) else { return id }
-        return FileManager.default.displayName(atPath: url.path).replacingOccurrences(of: ".app", with: "")
+        let name = FileManager.default.displayName(atPath: url.path).replacingOccurrences(of: ".app", with: "")
+        nameCache[id] = name
+        return name
+    }
+
+    /// A target's label, or for one not in the catalog its default label
+    /// (the app's name when known) with "(not on this Mac)".
+    func targetLabel(_ id: String) -> String {
+        if let item = catalog.first(where: { $0.id == id }) { return item.label }
+        guard let target = Target(id: id) else { return "\(id) (not on this Mac)" }
+        let label = defaultLabel(for: target)
+        return "\(label == target.app ? appName(forBundleId: target.app) : label) (not on this Mac)"
     }
 }
