@@ -19,9 +19,13 @@ public struct ZenAdapter: BrowserAdapter {
         guard !profiles.isEmpty else { return [DiscoveredTarget(target: Target(app: app.bundleId), label: app.name)] }
 
         return profiles.flatMap { profile -> [DiscoveredTarget] in
-            let base: [String: String] = profile.isDefault ? [:] : ["profile": profile.name]
+            // The profile is always named (see GeckoAdapter); only the label leaves the default out.
+            let base = ["profile": profile.name]
             let prefix = profile.isDefault ? app.name : "\(app.name) · \(profile.name)"
-            var targets = [DiscoveredTarget(target: Target(app: app.bundleId, params: base), label: prefix)]
+            let found = { (params: [String: String], label: String) in
+                DiscoveredTarget(target: Target(app: app.bundleId, params: params), label: label, isDefaultProfile: profile.isDefault)
+            }
+            var targets = [found(base, prefix)]
 
             let containers = files.read(profile.path.appending(path: "containers.json")).map(Containers.parse) ?? []
             let spaces = files.read(profile.path.appending(path: "zen-sessions.jsonlz4"))
@@ -34,19 +38,19 @@ public struct ZenAdapter: BrowserAdapter {
                 var params = base
                 params["container"] = container.name
                 params["space"] = space.name
-                targets.append(DiscoveredTarget(target: Target(app: app.bundleId, params: params), label: "\(prefix) · \(space.name)"))
+                targets.append(found(params, "\(prefix) · \(space.name)"))
             }
             for container in containers where !usedContainers.contains(container.id) {
                 var params = base
                 params["container"] = container.name
-                targets.append(DiscoveredTarget(target: Target(app: app.bundleId, params: params), label: "\(prefix) · \(container.name) (container)"))
+                targets.append(found(params, "\(prefix) · \(container.name) (container)"))
             }
             return targets
         }
     }
 
     public func launchCommand(for url: URL, target: Target, app: InstalledApp, files: any FileReader) -> LaunchCommand? {
-        let profile = target.params["profile"]
+        let profile = GeckoAdapter(members: [Self.member]).launchProfile(target, app: app, files: files)
         guard let container = target.params["container"] else {
             return GeckoAdapter.launch(url.absoluteString, fallbackURL: url, profile: profile, app: app)
         }

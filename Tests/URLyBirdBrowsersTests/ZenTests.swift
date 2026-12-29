@@ -43,9 +43,11 @@ private let sessionsJSON = Data(#"{"spaces":[{"name":"Personal","containerTabId"
             "Zen · Client X (container)",
             "Zen · Default Profile",
         ])
-        #expect(byLabel["Zen"] == Target(app: "app.zen-browser.zen"))
-        #expect(byLabel["Zen · Work"] == Target(app: "app.zen-browser.zen", params: ["container": "Work", "space": "Work"]))
-        #expect(byLabel["Zen · Client X (container)"] == Target(app: "app.zen-browser.zen", params: ["container": "Client X"]))
+        let main = "Default (release)"
+        #expect(byLabel["Zen"] == Target(app: "app.zen-browser.zen", params: ["profile": main]))
+        #expect(byLabel["Zen · Work"] == Target(app: "app.zen-browser.zen", params: ["profile": main, "container": "Work", "space": "Work"]))
+        #expect(byLabel["Zen · Client X (container)"] == Target(app: "app.zen-browser.zen", params: ["profile": main, "container": "Client X"]))
+        #expect(targets.map(\.isDefaultProfile) == [true, true, true, true, true, true, false])
         #expect(byLabel["Zen · Default Profile"] == Target(app: "app.zen-browser.zen", params: ["profile": "Default Profile"]))
     }
 
@@ -71,6 +73,9 @@ private let sessionsJSON = Data(#"{"spaces":[{"name":"Personal","containerTabId"
         let work = Target(app: "app.zen-browser.zen", params: ["container": "Work", "space": "Work"])
         let ext = ZenAdapter.containerURL(container: "Work", url: url)
         #expect(adapter.launchCommand(for: url, target: work, app: zen, files: files()) == .open(url: ext, app: zen.bundleURL))
+        var namedDefault = work
+        namedDefault.params["profile"] = "Default (release)"
+        #expect(adapter.launchCommand(for: url, target: namedDefault, app: zen, files: files()) == .open(url: ext, app: zen.bundleURL))
 
         var otherProfile = work
         otherProfile.params["profile"] = "Default Profile"

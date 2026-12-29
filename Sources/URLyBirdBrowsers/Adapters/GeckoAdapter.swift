@@ -9,7 +9,9 @@ public struct GeckoProfile: Equatable, Sendable {
 }
 
 /// Firefox and its forks: profiles from `profiles.ini`, launched with `-P`.
-/// The default profile gets no `profile` param, so targets match across Macs.
+/// Every target names its profile, the default included, so a new default
+/// profile doesn't re-point existing targets. The default profile keeps the
+/// plain label ("Firefox") and opens without `-P`.
 /// Add a fork by adding a row to `members`.
 public struct GeckoAdapter: BrowserAdapter {
     public let id = "gecko"
@@ -36,14 +38,25 @@ public struct GeckoAdapter: BrowserAdapter {
         let profiles = profiles(supportPath: member.supportPath, files: files, appPath: app.bundleURL.path)
         guard !profiles.isEmpty else { return [DiscoveredTarget(target: Target(app: app.bundleId), label: app.name)] }
         return profiles.map { profile in
-            profile.isDefault
-                ? DiscoveredTarget(target: Target(app: app.bundleId), label: app.name)
-                : DiscoveredTarget(target: Target(app: app.bundleId, params: ["profile": profile.name]), label: "\(app.name) · \(profile.name)")
+            DiscoveredTarget(
+                target: Target(app: app.bundleId, params: ["profile": profile.name]),
+                label: profile.isDefault ? app.name : "\(app.name) · \(profile.name)",
+                isDefaultProfile: profile.isDefault
+            )
         }
     }
 
     public func launchCommand(for url: URL, target: Target, app: InstalledApp, files: any FileReader) -> LaunchCommand? {
-        Self.launch(url.absoluteString, fallbackURL: url, profile: target.params["profile"], app: app)
+        Self.launch(url.absoluteString, fallbackURL: url, profile: launchProfile(target, app: app, files: files), app: app)
+    }
+
+    /// The profile to pass with `-P`: nil for none or the current default, so
+    /// the common case is a plain open that a running browser handles itself.
+    func launchProfile(_ target: Target, app: InstalledApp, files: any FileReader) -> String? {
+        guard let profile = target.params["profile"],
+              let member = members.first(where: { $0.bundleId == app.bundleId }) else { return target.params["profile"] }
+        let current = profiles(supportPath: member.supportPath, files: files, appPath: app.bundleURL.path).first(where: \.isDefault)
+        return current?.name == profile ? nil : profile
     }
 
     /// Opens `argument` (a URL string) in `app`, in `profile` if given.

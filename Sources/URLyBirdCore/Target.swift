@@ -96,9 +96,13 @@ public struct TargetEntry: Codable, Equatable, Sendable {
 public struct DiscoveredTarget: Hashable, Sendable {
     public var target: Target
     public var label: String
+    /// Belongs to the browser's current default profile (Firefox family and
+    /// Zen). A config target whose profile isn't on this Mac falls back to it.
+    public var isDefaultProfile: Bool
 
-    public init(target: Target, label: String) {
+    public init(target: Target, label: String, isDefaultProfile: Bool = false) {
         self.target = target
         self.label = label
+        self.isDefaultProfile = isDefaultProfile
     }
 }

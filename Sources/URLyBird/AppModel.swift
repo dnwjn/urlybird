@@ -129,10 +129,25 @@ final class AppModel {
         NSPasteboard.general.string(forType: .string).flatMap(URLInput.typed)
     }
 
-    /// A full web link on the clipboard, for prefilling fields: unlike
-    /// `clipboardURL`, a dotted word like `config.json` doesn't count.
-    func clipboardLink() -> URL? {
-        NSPasteboard.general.string(forType: .string).flatMap(URLInput.webLink)
+    /// The clipboard text, only when it holds a link: for prefilling fields
+    /// without the user asking. On macOS 15.4+ the clipboard is first checked
+    /// for a web link without reading it, so macOS's paste-permission prompt
+    /// can only appear when there's a link to offer (and never when the user
+    /// denied access). Explicit actions read the clipboard directly.
+    func clipboardTextIfLink() async -> String? {
+        let pasteboard = NSPasteboard.general
+        if #available(macOS 15.4, *) {
+            if pasteboard.accessBehavior == .alwaysDeny { return nil }
+            let found = try? await pasteboard.detectedPatterns(for: [\.probableWebURL])
+            guard found?.contains(\.probableWebURL) == true else { return nil }
+        }
+        return pasteboard.string(forType: .string)?.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    /// A full web link on the clipboard, for prefilling: unlike `clipboardURL`,
+    /// a dotted word like `config.json` doesn't count.
+    func clipboardLink() async -> URL? {
+        await clipboardTextIfLink().flatMap(URLInput.webLink)
     }
 
     /// Quick action: show the picker for the link on the clipboard.
@@ -158,6 +173,19 @@ final class AppModel {
         apps = AppLocator.all(extraBundleIds: NativeAppAdapter.bundleIds)
         discovered = registry.discover(apps: apps, files: files)
         logger.notice("discovered \(self.discovered.count) targets")
+        migrateConfig()
+    }
+
+    /// Names the default profile in older Firefox/Zen targets (config version 2).
+    /// Writes only when something changes.
+    private func migrateConfig() {
+        let defaults = Dictionary(
+            discovered.filter(\.isDefaultProfile).compactMap { d in d.target.params["profile"].map { (d.target.app, $0) } },
+            uniquingKeysWith: { first, _ in first }
+        )
+        guard ConfigMigration.nameDefaultProfiles(config, defaults: defaults) != config else { return }
+        try? configStore.update { $0 = ConfigMigration.nameDefaultProfiles($0, defaults: defaults) }
+        logger.notice("config migrated to version \(self.config.version)")
     }
 
     // MARK: Routing
@@ -197,7 +225,8 @@ final class AppModel {
     private func process(_ request: LinkRequest) {
         let (refined, decision) = Router.decide(request, config: config, catalog: catalog)
         // Host only: full links can carry tokens and must not land in the system log.
-        logger.notice("link to \(refined.host ?? refined.scheme ?? "-", privacy: .public) from \(request.sourceApp ?? "-", privacy: .public) → \(Self.describe(decision), privacy: .public)")
+        // Host and source app are browsing data: private (shown as <private> unless debugging is enabled).
+        logger.notice("link to \(refined.host ?? refined.scheme ?? "-", privacy: .private) from \(request.sourceApp ?? "-", privacy: .private) → \(Self.describe(decision), privacy: .public)")
         switch decision {
         case .open(let target):
             Task { await open(target, url: refined, request: request) }
@@ -214,14 +243,17 @@ final class AppModel {
     }
 
     func open(_ target: Target, url: URL, request: LinkRequest) async {
-        guard let command = registry.launchCommand(for: url, target: target, apps: apps, files: files) else {
+        // A profile from another Mac opens in this Mac's default profile.
+        let launch = catalog.first { $0.id == target.id }?.launchTarget ?? target
+        guard let command = registry.launchCommand(for: url, target: launch, apps: apps, files: files) else {
             fail(request, refined: url, "That target isn't available on this Mac.")
             return
         }
         do {
             try await LaunchExecutor.run(command)
-            // Target id only (app, profile, container, space): never the link itself.
-            logger.notice("open \(target.id, privacy: .public)")
+            // Target id only (app, profile, container, space), never the link itself; private,
+            // because profile and container names say something about the user.
+            logger.notice("open \(launch.app, privacy: .public) \(target.id, privacy: .private)")
             historyStore.add(
                 HistoryEntry(date: request.date, sourceApp: request.sourceApp, original: request.url, refined: url, target: target.id),
                 limit: config.historyLimit

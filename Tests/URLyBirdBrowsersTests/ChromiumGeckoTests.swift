@@ -47,17 +47,19 @@ import URLyBirdCore
             == .open(url: url, app: chrome.bundleURL))
     }
 
-    @Test func geckoDefaultProfileHasNoParam() {
+    /// The default profile is named too, so a new default doesn't re-point targets.
+    @Test func geckoDefaultProfileIsNamed() {
         let targets = GeckoAdapter().discoverTargets(for: firefox, files: firefoxFiles)
-        #expect(targets.map(\.target.id) == ["org.mozilla.firefox", "org.mozilla.firefox?profile=Default%20Profile"])
+        #expect(targets.map(\.target.id) == ["org.mozilla.firefox?profile=Default%20(release)", "org.mozilla.firefox?profile=Default%20Profile"])
         #expect(targets.map(\.label) == ["Firefox", "Firefox · Default Profile"])
+        #expect(targets.map(\.isDefaultProfile) == [true, false])
     }
 
     @Test func geckoDefaultFallsBackToDefaultFlag() {
         var files = InMemoryFileReader()
         files.put(appSupport: "Firefox/profiles.ini", Data("[Profile0]\nName=work\nPath=Profiles/a.work\n\n[Profile1]\nName=main\nPath=Profiles/b.main\nDefault=1\n".utf8))
         let targets = GeckoAdapter().discoverTargets(for: firefox, files: files)
-        #expect(targets.map(\.target.id) == ["org.mozilla.firefox", "org.mozilla.firefox?profile=work"])
+        #expect(targets.map(\.target.id) == ["org.mozilla.firefox?profile=main", "org.mozilla.firefox?profile=work"])
     }
 
     /// Firefox and Developer Edition share the `Firefox` folder. Each install's
@@ -75,11 +77,11 @@ import URLyBirdCore
 
     @Test func geckoEachInstallGetsItsOwnDefault() {
         let release = GeckoAdapter().discoverTargets(for: firefox, files: twoInstalls)
-        #expect(release.map(\.target.id) == ["org.mozilla.firefox", "org.mozilla.firefox?profile=Work"])
+        #expect(release.map(\.target.id) == ["org.mozilla.firefox?profile=default-release", "org.mozilla.firefox?profile=Work"])
 
         let devApp = app("org.mozilla.firefoxdeveloperedition", "Firefox Developer Edition")
         let dev = GeckoAdapter().discoverTargets(for: devApp, files: twoInstalls)
-        #expect(dev.map(\.target.id) == ["org.mozilla.firefoxdeveloperedition", "org.mozilla.firefoxdeveloperedition?profile=Work"])
+        #expect(dev.map(\.target.id) == ["org.mozilla.firefoxdeveloperedition?profile=dev-edition-default", "org.mozilla.firefoxdeveloperedition?profile=Work"])
         #expect(dev.map(\.label) == ["Firefox Developer Edition", "Firefox Developer Edition · Work"])
     }
 
@@ -89,7 +91,7 @@ import URLyBirdCore
         files.put(appSupport: "Firefox/profiles.ini", Fixture.data("firefox-two-installs-profiles.ini"))
         let nightly = GeckoAdapter().discoverTargets(for: app("org.mozilla.nightly", "Firefox Nightly"), files: files)
         #expect(nightly.map(\.target.id) == [
-            "org.mozilla.nightly", "org.mozilla.nightly?profile=dev-edition-default", "org.mozilla.nightly?profile=Work",
+            "org.mozilla.nightly?profile=default-release", "org.mozilla.nightly?profile=dev-edition-default", "org.mozilla.nightly?profile=Work",
         ])
     }
 
@@ -99,6 +101,10 @@ import URLyBirdCore
         #expect(adapter.launchCommand(for: url, target: other, app: firefox, files: firefoxFiles)
             == .launch(app: firefox.bundleURL, args: ["-P", "Default Profile", "https://example.com/"]))
         #expect(adapter.launchCommand(for: url, target: Target(app: "org.mozilla.firefox"), app: firefox, files: firefoxFiles)
+            == .open(url: url, app: firefox.bundleURL))
+        // The current default opens without -P, like a plain click on the app.
+        let named = Target(app: "org.mozilla.firefox", params: ["profile": "Default (release)"])
+        #expect(adapter.launchCommand(for: url, target: named, app: firefox, files: firefoxFiles)
             == .open(url: url, app: firefox.bundleURL))
     }
 
