@@ -1,0 +1,57 @@
+name: Bug report
+description: Something in URLy Bird doesn't work as it should.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting! **Report a Bug...** in URLy Bird's menu fills in the versions for you.
+  - type: input
+    id: version
+    attributes:
+      label: URLy Bird version
+      description: Settings → General, at the bottom.
+      placeholder: 0.2.0 (57)
+    validations:
+      required: true
+  - type: input
+    id: macos
+    attributes:
+      label: macOS version
+      placeholder: "15.4.1"
+    validations:
+      required: true
+  - type: input
+    id: browsers
+    attributes:
+      label: Browsers or apps involved
+      placeholder: Zen 1.x (profile, container or space), Slack, ...
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Click a link to ... in ...
+        2. ...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: What happened
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Log excerpt (optional)
+      description: |
+        From `/usr/bin/log stream --style compact --predicate 'subsystem == "dev.urlybird.URLyBird"'`.
+        Hosts, source apps and target names show as `<private>`, so links stay out of the log.
+      render: text
