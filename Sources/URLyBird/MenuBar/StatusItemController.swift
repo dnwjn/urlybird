@@ -102,6 +102,8 @@ final class StatusItemController: NSObject, NSMenuDelegate {
         settings.keyEquivalent = ","
         menu.addItem(settings)
         menu.addItem(ActionItem("Rescan Browsers") { model.rescan() })
+        menu.addItem(ActionItem("Check for Updates...") { model.updater.checkForUpdates() })
+        menu.addItem(ActionItem("Report a Bug...") { model.reportBug() })
         menu.addItem(.separator())
         let quit = ActionItem("Quit URLy Bird") { NSApp.terminate(nil) }
         quit.keyEquivalent = "q"

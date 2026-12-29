@@ -26,6 +26,7 @@ final class AppModel {
     @ObservationIgnored private(set) lazy var picker = PickerController(model: self)
     @ObservationIgnored private(set) lazy var windows = WindowManager(model: self)
     @ObservationIgnored private(set) lazy var statusItem = StatusItemController(model: self)
+    @ObservationIgnored private(set) lazy var updater = Updater()
     @ObservationIgnored private let hotkeys = HotkeyCenter()
     /// The palette shortcut that actually works right now; it can differ from
     /// the config when a new one was invalid or taken.
@@ -51,6 +52,7 @@ final class AppModel {
         registerHotkey()
         historyStore.trim(to: config.historyLimit)
         statusItem.start()
+        _ = updater
         queue.release()
         drain()
     }
@@ -123,6 +125,17 @@ final class AppModel {
 
     func showMain() { windows.showMain() }
     func showSettings() { windows.showSettings() }
+
+    /// Opens GitHub's bug form with the app and macOS versions filled in,
+    /// routed like any clicked link (URLy Bird is usually the default browser).
+    func reportBug() {
+        let os = ProcessInfo.processInfo.operatingSystemVersion
+        let url = BugReport.url(
+            version: AppVersion(info: Bundle.main.infoDictionary ?? [:]),
+            macOS: "\(os.majorVersion).\(os.minorVersion).\(os.patchVersion)"
+        )
+        handle(LinkRequest(url: url, mode: .click))
+    }
 
     /// The link on the clipboard, if it holds one.
     func clipboardURL() -> URL? {

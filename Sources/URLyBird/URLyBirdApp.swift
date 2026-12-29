@@ -10,6 +10,10 @@ struct URLyBirdApp: App {
         // Settings command while a window is open.
         Settings { EmptyView() }
             .commands {
+                CommandGroup(after: .appInfo) {
+                    Button("Check for Updates...") { appDelegate.model.updater.checkForUpdates() }
+                    Button("Report a Bug...") { appDelegate.model.reportBug() }
+                }
                 CommandGroup(replacing: .appSettings) {
                     Button("Settings...") { appDelegate.model.showSettings() }
                         .keyboardShortcut(",")
