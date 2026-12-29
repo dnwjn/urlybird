@@ -30,6 +30,17 @@ private func transform(_ bundleId: String, _ url: String) -> URL? {
             == u("msteams:/l/meetup-join/19%3Aabc/0?context=x"))
     }
 
+    /// Notion only registers `notion://`, the form its own "Open in app" uses.
+    @Test func notionTransform() {
+        #expect(transform("notion.id", "https://www.notion.so/team/Page-abc123?pvs=4")
+            == u("notion://www.notion.so/team/Page-abc123?pvs=4"))
+        #expect(transform("notion.id", "https://notion.so/Page-abc123") == u("notion://www.notion.so/Page-abc123"))
+        #expect(transform("notion.id", "https://acme.notion.site/Page-abc123") == nil)
+        // Public notion.site pages aren't suggested for the app.
+        let rules = NativeAppAdapter.suggestedRules(installed: [app("notion.id", "Notion")])
+        #expect(rules.map(\.matcher) == [.domain("notion.so")])
+    }
+
     @Test func launchUsesTransformOrOriginal() {
         let zoom = app("us.zoom.xos", "zoom.us")
         let adapter = NativeAppAdapter()

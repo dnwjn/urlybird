@@ -23,7 +23,8 @@ public struct NativeAppAdapter: BrowserAdapter {
         NativeAppPreset(bundleId: "com.spotify.client", name: "Spotify", domains: ["open.spotify.com"], transform: spotify),
         NativeAppPreset(bundleId: "com.figma.Desktop", name: "Figma", domains: ["figma.com"], transform: { _ in nil }),
         NativeAppPreset(bundleId: "com.linear", name: "Linear", domains: ["linear.app"], transform: { _ in nil }),
-        NativeAppPreset(bundleId: "notion.id", name: "Notion", domains: ["notion.so", "notion.site"], transform: { _ in nil }),
+        // Public notion.site pages aren't suggested: the app only opens workspace pages.
+        NativeAppPreset(bundleId: "notion.id", name: "Notion", domains: ["notion.so"], transform: notion),
     ]
 
     public static var bundleIds: [String] { presets.map(\.bundleId) }
@@ -71,6 +72,17 @@ public struct NativeAppAdapter: BrowserAdapter {
         guard let c = URLComponents(url: url, resolvingAgainstBaseURL: false), !c.percentEncodedPath.isEmpty else { return nil }
         let query = c.percentEncodedQuery.map { "?\($0)" } ?? ""
         return URL(string: "msteams:\(c.percentEncodedPath)\(query)")
+    }
+
+    /// `https://www.notion.so/<path>` → `notion://www.notion.so/<path>`: the app
+    /// registers only `notion://`, the same form its own "Open in app" uses.
+    static func notion(_ url: URL) -> URL? {
+        guard let host = url.host?.lowercased(), host == "notion.so" || host.hasSuffix(".notion.so"),
+              var c = URLComponents(url: url, resolvingAgainstBaseURL: false) else { return nil }
+        c.scheme = "notion"
+        c.host = "www.notion.so"
+        c.port = nil
+        return c.url
     }
 
     static let spotifyTypes: Set<String> = ["track", "album", "playlist", "artist", "episode", "show"]
