@@ -37,8 +37,6 @@ scripts/install.sh   # builds, signs ad hoc, installs to ~/Applications/URLy Bir
 
 `scripts/build-app.sh` only builds `dist/URLy Bird.app` (for Apple silicon and Intel); `scripts/package.sh` turns that into the DMG, zip and `SHA256SUMS` of a release.
 
-Open points and manual checks are tracked in [TODO.md](TODO.md).
-
 Tests: `swift test`. `URLYBIRD_LIVE=1 swift test --filter ZenLiveCheck` prints the targets found in your real Zen profile (read-only).
 
 Icon: `swift scripts/make-icon.swift` regenerates `Resources/AppIcon.icns`.
