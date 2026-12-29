@@ -4,7 +4,7 @@ A small macOS menu-bar app that you set as your default browser. Every link you 
 
 - **Targets:** Zen spaces, Firefox/Zen profiles and containers, Chrome/Brave/Edge/Vivaldi profiles, Safari, any other browser, and native apps (Zoom, Teams, Spotify, Figma, Linear, Notion).
 - **Rules:** match on domain, host, URL prefix or regex, on the app the link came from, and on day and time. The first match wins. Hold ⌥ while clicking to always get the picker.
-- **Clean links:** unwraps Outlook SafeLinks, Google, LinkedIn, Facebook, Instagram, YouTube and Slack redirects, and strips tracking parameters (`utm_*`, `fbclid`, `gclid`, ...). Offline, no network calls.
+- **Clean links:** unwraps Outlook SafeLinks, Google, LinkedIn, Facebook, Instagram, YouTube and Slack redirects, and strips tracking parameters (`utm_*`, `fbclid`, `gclid`, ...). On your Mac, no network calls.
 - **Picker:** appears at the cursor. Use `1-9` or a letter to open, `⇧` + key to open and always use that target for the site, `⌘C` to copy, `esc` to cancel.
 - **Command palette:** `⌥⌘L` (configurable). Paste or type a link, or search recent links. Pick with `⌘1-9`.
 - **App window:** open URLy Bird to paste a link and pick where it goes, browse and search recent links, and get to Settings. It shows when you start the app yourself, not when a link starts it.
@@ -14,12 +14,16 @@ A small macOS menu-bar app that you set as your default browser. Every link you 
 
 Requires macOS 15 or later.
 
-1. Download the latest `URLy Bird.zip` from [Releases](https://github.com/dnwjn/urlybird/releases) and unzip it.
-2. Move **URLy Bird.app** to `/Applications`.
+1. Download `URLyBird-<version>.dmg` from the latest [release](https://github.com/dnwjn/urlybird/releases/latest), open it and drag **URLy Bird.app** to **Applications**. (Or download the `.zip`, unzip it and move the app to `/Applications`.)
+2. Optional: check the download against `SHA256SUMS` with `shasum -a 256 -c SHA256SUMS --ignore-missing` in the download folder.
 3. Open it. The app isn't signed with an Apple Developer ID yet, so macOS blocks the first launch. Either:
    - open **System Settings → Privacy & Security**, scroll to the message about URLy Bird and click **Open Anyway**, or
    - run `xattr -dr com.apple.quarantine "/Applications/URLy Bird.app"` in Terminal, then open it again.
 4. Click **Make Default** in its window (or Settings → General) and confirm the system prompt.
+
+### Updates
+
+Choose **Check for Updates...** in the menu bar item's menu or the app menu. If there's a newer version, URLy Bird shows what changed and offers **Install and Relaunch**. Turn on **Check for updates automatically** in Settings → General to be told without asking; it's off by default. Updates are checked against the release's signature before they're installed, and only the very first install needs the steps in 3.
 
 To uninstall, pick another default browser in System Settings → Desktop & Dock, quit URLy Bird and delete the app. Its data is listed under [Privacy](#privacy).
 
@@ -28,8 +32,10 @@ To uninstall, pick another default browser in System Settings → Desktop & Dock
 Requires macOS 15+ and Xcode (Swift 6).
 
 ```sh
-scripts/bundle.sh   # builds, signs ad hoc, installs to ~/Applications/URLy Bird.app
+scripts/install.sh   # builds, signs ad hoc, installs to ~/Applications/URLy Bird.app
 ```
+
+`scripts/build-app.sh` only builds `dist/URLy Bird.app` (for Apple silicon and Intel); `scripts/package.sh` turns that into the DMG, zip and `SHA256SUMS` of a release.
 
 Open points and manual checks are tracked in [TODO.md](TODO.md).
 
@@ -62,8 +68,9 @@ Recent links live in `~/Library/Application Support/URLyBird/history.json` and a
 
 ## Privacy
 
-URLy Bird works offline: it makes no network requests, and links are cleaned on your Mac.
+URLy Bird makes no network requests unless you choose **Check for Updates...** or turn on **Check for updates automatically**. Links are cleaned on your Mac.
 
+- **Updates:** a check fetches `appcast.xml` from the latest GitHub release; installing an update downloads its zip from GitHub. GitHub sees these like any download (your IP address and the app's version); nothing about your links or settings is sent, and Sparkle's system profile is off. **Report a Bug...** opens GitHub's issue form with only the app and macOS versions filled in.
 - **Settings** are in `~/.config/urlybird/config.json`.
 - **Recent links** (original and cleaned link, source app, target) are in `~/Library/Application Support/URLyBird/history.json`. Settings → Links sets how many are kept; 0 keeps none and clears the list.
 - **Clipboard:** the palette, **Add Rule** and **Try a link** fill in a link from the clipboard. On macOS 15.4 and later they first check, without reading it, whether the clipboard holds a link, so the clipboard is only read when it does. **Open Link from Clipboard...** and **Clean Link on Clipboard** read it when you choose them. Newer macOS versions may ask once whether URLy Bird may paste from other apps.
@@ -86,6 +93,18 @@ Each link prints `link to <private> from <private> → <decision>`. macOS hides 
 - **Source app for files:** for HTML files and `file://` links, the source app is guessed from the frontmost app, so a rule that checks the source app can match the wrong app.
 - **Figma and Linear** get the plain `https://` link. This hasn't been checked with the apps.
 
+## Releasing
+
+For maintainers. Once: run `swift package resolve`, then `.build/artifacts/sparkle/Sparkle/bin/generate_keys`. It keeps the private key in your login keychain and prints the public key, which goes in `SUPublicEDKey` in `Resources/Info.plist`. Export the private key with `generate_keys -x <file>`, add the file's contents as the repository secret `SPARKLE_PRIVATE_KEY`, keep a copy in a password manager, and delete the file. **If the private key is lost, existing installs can't be updated**: users would have to download the new version by hand.
+
+Each release:
+
+1. Preview the notes: `git cliff --unreleased --strip all`.
+2. Tag and push: `git tag v0.2.0 && git push origin v0.2.0`. The Release workflow tests, builds and packages, and creates a **draft** release with the DMG, zip, `SHA256SUMS` and notes from the commits since the last tag.
+3. Edit the draft's notes on GitHub and publish it. The Appcast workflow then signs the zip and attaches `appcast.xml`, and from then on the app offers the update.
+
+To redo a release, delete the draft and the tag (`git push --delete origin v0.2.0`) first. Never delete a published release's `appcast.xml` without publishing a newer one.
+
 ## License
 
 URLy Bird is free software under the [GNU General Public License v3.0](LICENSE). Security issues: see [SECURITY.md](SECURITY.md).
@@ -96,7 +115,7 @@ A SwiftPM package with four layers. Dependencies only point down:
 
 | Target | Role |
 |---|---|
-| `URLyBird` | The app: picker/palette panel, main window, menu bar item, settings. Never branches on browser type. |
+| `URLyBird` | The app: picker/palette panel, main window, menu bar item, settings, updates (the only target that uses [Sparkle](https://sparkle-project.org), the one dependency). Never branches on browser type. |
 | `URLyBirdPlatform` | macOS side effects: launching, receiving links, hotkey, config/history files. |
 | `URLyBirdBrowsers` | One `BrowserAdapter` per browser family: discovers profiles, containers and spaces, and describes launches as `LaunchCommand` values. |
 | `URLyBirdCore` | Models and logic: config, refine pipeline, rules, routing, history. Foundation only. |
