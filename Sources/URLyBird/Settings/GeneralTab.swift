@@ -9,6 +9,7 @@ struct GeneralTab: View {
     @State private var launchAtLogin = LoginItem.isEnabled
     @State private var message: String?
     @State private var autoCheck = false
+    private let version = AppVersion(info: Bundle.main.infoDictionary ?? [:])
 
     var body: some View {
         Form {
@@ -102,10 +103,18 @@ struct GeneralTab: View {
             }
 
             Section {
-                Text("Version \(AppVersion(info: Bundle.main.infoDictionary ?? [:]).display)")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .textSelection(.enabled)
+                HStack(spacing: 4) {
+                    Text("Version \(version.display)")
+                        .foregroundStyle(.secondary)
+                        .textSelection(.enabled)
+                    if let page = version.releasePage {
+                        Text("·").foregroundStyle(.secondary)
+                        // Routed like a clicked link: URLy Bird is usually the default browser.
+                        Button("What's new") { model.handle(LinkRequest(url: page, mode: .click)) }
+                            .buttonStyle(.link)
+                    }
+                }
+                .font(.caption)
             }
         }
         .formStyle(.grouped)
