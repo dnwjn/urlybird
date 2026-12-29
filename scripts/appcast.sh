@@ -26,10 +26,19 @@ plist="$(find "$work" -maxdepth 3 -path '*.app/Contents/Info.plist' | head -n 1)
 build="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$plist")"
 version="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$plist")"
 min_os="$(/usr/libexec/PlistBuddy -c 'Print :LSMinimumSystemVersion' "$plist")"
+public_key="$(/usr/libexec/PlistBuddy -c 'Print :SUPublicEDKey' "$plist")"
 
 # Prints: sparkle:edSignature="..." length="..."
 signature="$("$sign_update" --ed-key-file - "$zip")"
 [[ "$signature" == sparkle:edSignature=* ]] || { echo "appcast: signing failed" >&2; exit 1; }
+
+# The app only installs updates signed by the key it was built with.
+ed_signature="${signature#sparkle:edSignature=\"}"
+ed_signature="${ed_signature%%\"*}"
+swift "$root/scripts/verify-signature.swift" "$public_key" "$ed_signature" "$zip" || {
+  echo "appcast: the signing key doesn't match SUPublicEDKey in the app; installs would refuse this update" >&2
+  exit 1
+}
 
 xml_escape() { sed -e 's/&/\&amp;/g' -e 's/</\&lt;/g' -e 's/>/\&gt;/g' -e 's/"/\&quot;/g' <<<"$1"; }
 # Keep the notes inside one CDATA section even if they contain its end marker.
