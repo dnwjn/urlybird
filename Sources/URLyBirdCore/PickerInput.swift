@@ -73,6 +73,15 @@ public enum PickerShortcuts {
 }
 
 public enum PickerInput {
+    /// Digit-row key codes (ANSI positions, the same on every layout) → digit.
+    static let digitRow: [UInt16: String] = [
+        18: "1", 19: "2", 20: "3", 21: "4", 23: "5", 22: "6", 26: "7", 28: "8", 25: "9", 29: "0",
+    ]
+
+    /// The digit for a key on the digit row, by position. On layouts like
+    /// AZERTY the unshifted key types `&`, `é`, ..., but it still picks by number.
+    public static func digit(forKeyCode code: UInt16) -> String? { digitRow[code] }
+
     /// Keys the palette's text field needs for editing.
     static let paletteEditingKeys: Set<String> = ["a", "c", "v", "x", "z"]
 

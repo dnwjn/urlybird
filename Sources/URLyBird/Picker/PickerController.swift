@@ -47,13 +47,19 @@ final class PickerController {
         state.mode = .palette
         state.error = nil
         state.sourceIcon = nil
-        let clipboard = NSPasteboard.general.string(forType: .string) ?? ""
-        state.text = URLInput.typed(clipboard) != nil ? clipboard.trimmingCharacters(in: .whitespacesAndNewlines) : ""
+        state.text = ""
         textChanged()
-        // Show the cleaned link, so what's in the field is what opens.
-        if let refined = state.refined { state.text = refined.absoluteString }
         previousApp = Self.frontmostOtherApp()
         present(at: .zero, centered: true)
+        Task { @MainActor [weak self] in
+            // A link on the clipboard fills the field, unless the user started typing.
+            guard let self, let text = await self.app.clipboardTextIfLink(), URLInput.typed(text) != nil,
+                  self.isShowing, self.state.mode == .palette, self.state.text.isEmpty else { return }
+            self.state.text = text
+            self.textChanged()
+            // Show the cleaned link, so what's in the field is what opens.
+            if let refined = self.state.refined { self.state.text = refined.absoluteString }
+        }
     }
 
     func visibleItems() -> [CatalogItem] {
@@ -198,6 +204,8 @@ final class PickerController {
         case 36, 76: return .enter
         case 53: return .escape
         default:
+            // The digit row by position, so it picks by number on every layout.
+            if let digit = PickerInput.digit(forKeyCode: event.keyCode) { return .character(digit) }
             // Base character without Shift, so ⇧2 reads as "2", not "@".
             guard let c = event.characters(byApplyingModifiers: []), !c.isEmpty else { return nil }
             return .character(c)
