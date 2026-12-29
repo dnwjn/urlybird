@@ -77,8 +77,11 @@ struct RulesTab: View {
             }
             HStack {
                 Button("Add Rule") {
-                    // A copied link is usually the one the rule is for.
-                    editing = Rule(matcher: .domain(model.clipboardLink()?.host ?? ""), target: model.catalog.first?.id ?? "")
+                    Task {
+                        // A copied link is usually the one the rule is for.
+                        let host = await model.clipboardLink()?.host ?? ""
+                        editing = Rule(matcher: .domain(host), target: model.catalog.first?.id ?? "")
+                    }
                 }
                 Spacer()
                 if let last = deleted.last {

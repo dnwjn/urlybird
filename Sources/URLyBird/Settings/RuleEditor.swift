@@ -23,7 +23,7 @@ struct RuleEditor: View {
         let draft = RuleDraft(rule: rule)
         _draft = State(initialValue: draft)
         _moreConditions = State(initialValue: draft.hasMoreConditions)
-        _tryText = State(initialValue: model.clipboardLink()?.absoluteString ?? "")
+        _tryText = State(initialValue: "")
         _linkTouched = State(initialValue: !draft.value.isEmpty)
     }
 
@@ -55,6 +55,9 @@ struct RuleEditor: View {
             .padding(16)
         }
         .frame(width: 500, height: 600)
+        .task {
+            if tryText.isEmpty, let link = await model.clipboardLink() { tryText = link.absoluteString }
+        }
     }
 
     // MARK: Link and target
