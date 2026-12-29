@@ -8,6 +8,7 @@ struct GeneralTab: View {
     @State private var isDefault = DefaultBrowser.isDefault()
     @State private var launchAtLogin = LoginItem.isEnabled
     @State private var message: String?
+    @State private var autoCheck = false
 
     var body: some View {
         Form {
@@ -87,8 +88,30 @@ struct GeneralTab: View {
             if let message {
                 Text(message).font(.caption).foregroundStyle(.red)
             }
+
+            Section("Updates") {
+                HStack {
+                    Toggle("Check for updates automatically", isOn: $autoCheck)
+                        .onChange(of: autoCheck) { _, on in model.updater.automaticallyChecks = on }
+                    Spacer()
+                    Button("Check Now") { model.updater.checkForUpdates() }
+                }
+                Text("When it's off, URLy Bird only goes online when you choose Check for Updates.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+
+            Section {
+                Text("Version \(AppVersion(info: Bundle.main.infoDictionary ?? [:]).display)")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .textSelection(.enabled)
+            }
         }
         .formStyle(.grouped)
-        .onAppear { isDefault = DefaultBrowser.isDefault() }
+        .onAppear {
+            isDefault = DefaultBrowser.isDefault()
+            autoCheck = model.updater.automaticallyChecks
+        }
     }
 }
