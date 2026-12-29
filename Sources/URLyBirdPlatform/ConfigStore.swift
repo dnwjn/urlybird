@@ -63,6 +63,8 @@ public final class ConfigStore {
         if let loadError { throw ConfigStoreError.fileInvalid(loadError) }
         var next = config
         mutate(&next)
+        // Nothing changed (e.g. Settings echoing an external edit): leave the file alone.
+        guard next != config else { return }
         try write(next)
     }
 

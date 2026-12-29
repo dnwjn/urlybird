@@ -67,6 +67,22 @@ func waitUntil(_ timeout: Duration = .seconds(3), _ condition: () -> Bool) async
     }
 
     /// Final review C1: an unreadable file is never overwritten.
+    /// Settings saving back what an external edit just loaded must not
+    /// rewrite the file (it would reformat it under the user's editor).
+    @Test func updateThatChangesNothingDoesNotWrite() throws {
+        let file = tempDir().appending(path: "config.json")
+        let handWritten = Data(#"{"historyLimit": 150, "rules": []}"#.utf8)
+        try handWritten.write(to: file)
+        let store = ConfigStore(fileURL: file, watch: false)
+        let modified = try FileManager.default.attributesOfItem(atPath: file.path)[.modificationDate] as? Date
+        try store.update { $0.historyLimit = 150 }
+        #expect(try Data(contentsOf: file) == handWritten)
+        #expect(try FileManager.default.attributesOfItem(atPath: file.path)[.modificationDate] as? Date == modified)
+        try store.update { $0.historyLimit = 200 }
+        #expect(store.config.historyLimit == 200)
+        #expect(try Data(contentsOf: file) != handWritten)
+    }
+
     @Test func updateRefusedWhileFileInvalidAtLaunch() throws {
         let file = tempDir().appending(path: "config.json")
         let bad = Data(#"{"rules":[{"matcher":{"type":"path","value":"x"},"target":"a"}]}"#.utf8)
