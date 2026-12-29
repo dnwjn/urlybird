@@ -96,7 +96,7 @@ struct GeneralTab: View {
                     Spacer()
                     Button("Check Now") { model.updater.checkForUpdates() }
                 }
-                Text("When it's off, URLy Bird only goes online when you choose Check for Updates.")
+                Text("When it's off, URLy Bird only goes online when you check yourself.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
