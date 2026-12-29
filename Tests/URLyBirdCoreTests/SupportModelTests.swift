@@ -113,6 +113,14 @@ private func entry(_ url: String, at seconds: TimeInterval) -> HistoryEntry {
         #expect(URLInput.typed("ftp://x.y") == nil)
     }
 
+    /// The digit row by position, so AZERTY's unshifted `&` still means 1.
+    @Test func digitRowKeyCodes() {
+        let codes: [UInt16] = [18, 19, 20, 21, 23, 22, 26, 28, 25, 29]
+        #expect(codes.map { PickerInput.digit(forKeyCode: $0) } == ["1", "2", "3", "4", "5", "6", "7", "8", "9", "0"])
+        #expect(PickerInput.digit(forKeyCode: 0) == nil) // A
+        #expect(PickerInput.digit(forKeyCode: 83) == nil) // keypad 1: its character is already a digit
+    }
+
     /// Only a full web link on the clipboard counts, not any dotted word.
     @Test func webLinkInput() {
         #expect(URLInput.webLink(" https://github.com/x ") == u("https://github.com/x"))

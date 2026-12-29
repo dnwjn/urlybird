@@ -10,15 +10,26 @@ A small macOS menu-bar app that you set as your default browser. Every link you 
 - **App window:** open URLy Bird to paste a link and pick where it goes, browse and search recent links, and get to Settings. It shows when you start the app yourself, not when a link starts it.
 - **Menu bar item** (can be hidden in Settings → General): quick actions (open the window or palette, open or clean the link on the clipboard) and the last 10 links, to open again somewhere else or copy the clean or original link.
 
-## Build and install
+## Install
+
+Requires macOS 15 or later.
+
+1. Download the latest `URLy Bird.zip` from [Releases](https://github.com/dnwjn/urlybird/releases) and unzip it.
+2. Move **URLy Bird.app** to `/Applications`.
+3. Open it. The app isn't signed with an Apple Developer ID yet, so macOS blocks the first launch. Either:
+   - open **System Settings → Privacy & Security**, scroll to the message about URLy Bird and click **Open Anyway**, or
+   - run `xattr -dr com.apple.quarantine "/Applications/URLy Bird.app"` in Terminal, then open it again.
+4. Click **Make Default** in its window (or Settings → General) and confirm the system prompt.
+
+To uninstall, pick another default browser in System Settings → Desktop & Dock, quit URLy Bird and delete the app. Its data is listed under [Privacy](#privacy).
+
+## Build from source
 
 Requires macOS 15+ and Xcode (Swift 6).
 
 ```sh
 scripts/bundle.sh   # builds, signs ad hoc, installs to ~/Applications/URLy Bird.app
 ```
-
-Then open URLy Bird, click **Make Default** in its window (or Settings → General), and confirm the system prompt.
 
 Open points and manual checks are tracked in [TODO.md](TODO.md).
 
@@ -43,11 +54,41 @@ Quick check: `open -b app.zen-browser.zen 'ext+container:name=Work&url=https://e
 
 Everything you set in Settings is saved to `~/.config/urlybird/config.json`: pretty-printed with sorted keys, so it diffs well. Editing it by hand works too, because the app reloads when the file changes. If the file is invalid, the app keeps the last good version and shows the error in the menu bar.
 
-Targets are stored by app bundle id plus parameters, and profile *names* are used instead of folder names (`app.zen-browser.zen?container=Work&space=Work`). The default profile is left out, so the same config works on more than one Mac.
+Targets are stored by app bundle id plus parameters, and profile *names* are used instead of folder names (`app.zen-browser.zen?container=Work&profile=default&space=Work`). Firefox and Zen targets always name their profile, so making another profile the default doesn't change where your rules go. On a Mac that doesn't have that profile, a target opens in the default profile's container or space of the same name, so one config works on more than one Mac. Configs from before version 2 (no `profile` for the default) are updated once when the app starts.
 
 **chezmoi:** add the file with `chezmoi add ~/.config/urlybird/config.json`. After changing settings in the app, run `chezmoi re-add` to bring the change back into your dotfiles.
 
 Recent links live in `~/Library/Application Support/URLyBird/history.json` and are not synced.
+
+## Privacy
+
+URLy Bird works offline: it makes no network requests, and links are cleaned on your Mac.
+
+- **Settings** are in `~/.config/urlybird/config.json`.
+- **Recent links** (original and cleaned link, source app, target) are in `~/Library/Application Support/URLyBird/history.json`. Settings → Links sets how many are kept; 0 keeps none and clears the list.
+- **Clipboard:** the palette, **Add Rule** and **Try a link** fill in a link from the clipboard. On macOS 15.4 and later they first check, without reading it, whether the clipboard holds a link, so the clipboard is only read when it does. **Open Link from Clipboard...** and **Clean Link on Clipboard** read it when you choose them. Newer macOS versions may ask once whether URLy Bird may paste from other apps.
+- **Logs:** see below. Hosts, source apps and target names are logged as private.
+- **Browser data** is only read, never written: Firefox and Zen `profiles.ini`, `containers.json` and Zen's `zen-sessions.jsonlz4`, and Chromium's `Local State`, to list profiles, containers and spaces.
+
+### Logs
+
+```sh
+/usr/bin/log stream --style compact --predicate 'subsystem == "dev.urlybird.URLyBird"'
+```
+
+Each link prints `link to <private> from <private> → <decision>`. macOS hides private values unless private data logging is turned on, for example with a configuration profile that sets `Enable-Private-Data` for `com.apple.system.logging`. Turn it off again when you're done.
+
+## Known limitations
+
+- **Zen windows:** with several Zen windows open, a link for a space opens in the window you used last, and that window switches to the link's space. URLy Bird can't pick the window that already shows the space: Zen offers no way to choose one from outside, and bringing a specific window to the front would need the Accessibility permission.
+- **Zen focus:** after opening a link in a Zen space, Zen may not have keyboard focus until you click its window. This comes from the container add-on or the space switch, not from URLy Bird.
+- **Container links from web pages:** the "Open external links in a container" add-on lets any web page open a link in a container you name, such as Banking. That is how the add-on works; decide whether it's acceptable before giving sensitive containers a space.
+- **Source app for files:** for HTML files and `file://` links, the source app is guessed from the frontmost app, so a rule that checks the source app can match the wrong app.
+- **Figma and Linear** get the plain `https://` link. This hasn't been checked with the apps.
+
+## License
+
+URLy Bird is free software under the [GNU General Public License v3.0](LICENSE). Security issues: see [SECURITY.md](SECURITY.md).
 
 ## Architecture
 
