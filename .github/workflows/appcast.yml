@@ -1,0 +1,61 @@
+name: Appcast
+
+# When a release is published, sign its zip and attach appcast.xml, the feed
+# the app's updater reads from the latest release. Drafts and pre-releases
+# never reach the app.
+
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: write
+
+jobs:
+  appcast:
+    if: ${{ !github.event.release.prerelease }}
+    runs-on: macos-26
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ github.event.release.tag_name }}
+      RELEASE_URL: ${{ github.event.release.html_url }}
+      NOTES: ${{ github.event.release.body }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Select the newest Xcode
+        run: |
+          xcode="$(find /Applications -maxdepth 1 -name 'Xcode*.app' ! -iname '*beta*' ! -iname '*release_candidate*' | sort -V | tail -n 1)"
+          sudo xcode-select -s "$xcode"
+          xcodebuild -version
+
+      - name: Fetch Sparkle's tools
+        run: swift package resolve
+
+      - name: Download the zip
+        run: |
+          mkdir -p dl
+          gh release download "$TAG" --pattern 'URLyBird-*.zip' --dir dl
+          ls dl/URLyBird-*.zip > /dev/null
+
+      - name: Release notes as HTML
+        run: |
+          if [ -n "$NOTES" ]; then
+            gh api markdown -f text="$NOTES" -f mode=gfm -f context="$GITHUB_REPOSITORY" > dl/notes.html
+          else
+            echo "<p>See the release page for what changed.</p>" > dl/notes.html
+          fi
+
+      - name: Write appcast.xml
+        env:
+          SPARKLE_PRIVATE_KEY: ${{ secrets.SPARKLE_PRIVATE_KEY }}
+        run: |
+          [ -n "$SPARKLE_PRIVATE_KEY" ] || { echo "::error::secret SPARKLE_PRIVATE_KEY is not set"; exit 1; }
+          zips=(dl/URLyBird-*.zip)
+          zip="${zips[0]}"
+          url="https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/$(basename "$zip")"
+          printf '%s' "$SPARKLE_PRIVATE_KEY" | scripts/appcast.sh "$zip" "$url" dl/notes.html "$RELEASE_URL" > dl/appcast.xml
+          xmllint --noout dl/appcast.xml
+
+      - name: Attach it to the release
+        run: gh release upload "$TAG" dl/appcast.xml --clobber
