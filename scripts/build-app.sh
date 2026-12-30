@@ -49,6 +49,7 @@ cp "$root/Resources/Info.plist" "$plist"
 if [ -f "$root/Resources/AppIcon.icns" ]; then
   cp "$root/Resources/AppIcon.icns" "$app/Contents/Resources/AppIcon.icns"
 fi
+cp "$root/Resources/BirdGlyph.pdf" "$root/Resources/BirdGlyph-Large.pdf" "$app/Contents/Resources/"
 
 /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString $version" -c "Set :CFBundleVersion $build" "$plist"
 if [ -n "${URLYBIRD_ED_PUBLIC_KEY:-}" ]; then

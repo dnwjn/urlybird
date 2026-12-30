@@ -34,7 +34,7 @@ final class StatusItemController: NSObject, NSMenuDelegate {
             button.image = NSImage(systemSymbolName: "exclamationmark.triangle", accessibilityDescription: "URLy Bird: config error")
             button.toolTip = "URLy Bird: \(error). Using the last good version."
         } else {
-            button.image = NSImage(systemSymbolName: "bird", accessibilityDescription: "URLy Bird")
+            button.image = BirdGlyph.image(size: 18)
             button.toolTip = "URLy Bird"
         }
     }
@@ -42,7 +42,7 @@ final class StatusItemController: NSObject, NSMenuDelegate {
     private func setVisible(_ show: Bool) {
         if show, item == nil {
             let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
-            item.button?.image = NSImage(systemSymbolName: "bird", accessibilityDescription: "URLy Bird")
+            item.button?.image = BirdGlyph.image(size: 18)
             let menu = NSMenu()
             menu.delegate = self
             item.menu = menu

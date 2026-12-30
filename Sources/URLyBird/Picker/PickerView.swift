@@ -38,7 +38,7 @@ struct PickerView: View {
             if let icon = state.sourceIcon {
                 Image(nsImage: icon).resizable().frame(width: 16, height: 16)
             } else {
-                Image(systemName: "bird").foregroundStyle(.secondary)
+                Image(nsImage: BirdGlyph.image(size: 16)).renderingMode(.template).foregroundStyle(.secondary)
             }
             Text(state.displayURL)
                 .font(.callout)
@@ -53,7 +53,7 @@ struct PickerView: View {
 
     private var paletteField: some View {
         HStack(spacing: 10) {
-            Image(systemName: "bird").font(.title3).foregroundStyle(.tint)
+            Image(nsImage: BirdGlyph.image(size: 22)).renderingMode(.template).foregroundStyle(.tint)
             TextField("Paste a link or search recent links", text: $state.text)
                 .textFieldStyle(.plain)
                 .font(.title3)
