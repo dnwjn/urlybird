@@ -3,7 +3,16 @@ name: CI
 on:
   push:
     branches: [main]
+    paths-ignore: &no-build
+      - "**.md"
+      - "docs/**"
+      - LICENSE
+      - cliff.toml
+      - scripts/make-banner.swift
+      - .github/ISSUE_TEMPLATE/**
+      - .github/dependabot.yml
   pull_request:
+    paths-ignore: *no-build
 
 permissions:
   contents: read
