@@ -58,6 +58,6 @@ jobs:
         run: |
           version="${GITHUB_REF_NAME#v}"
           gh release create "$GITHUB_REF_NAME" --draft --verify-tag \
-            --title "URLy Bird $version" \
+            --title "$GITHUB_REF_NAME" \
             --notes-file dist/NOTES.md \
             "dist/URLyBird-$version.dmg" "dist/URLyBird-$version.zip" dist/SHA256SUMS
